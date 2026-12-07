@@ -1,15 +1,53 @@
-# Bill 本地账本
+<p align="center">
+  <img src="assets/bill-icon.png" width="88" height="88" alt="Bill app icon">
+</p>
 
-Bill 是一个离线记账本，支持收支、账户、预算和多币种转账。网页端的数据保存在浏览器中，Android 版可在本机使用。两端之间可通过设置中的 JSON 导出和恢复迁移账本。
+<h1 align="center">Bill</h1>
 
-- 网页端下载或克隆仓库后，在浏览器中打开根目录的 `index.html`。
-- [下载 Android 1.6.3](dist/Bill-1.6.3.apk) · [构建说明](android/README.md)
-- [产品说明](PRODUCT.md) · [设计说明](DESIGN.md) · [项目文档](docs/) · [开发记录](docs/progress.txt)
+<p align="center">An offline ledger for everyday spending, budgets, and account balances.<br>Available on Android and in your browser.</p>
 
-运行单元测试：
+<p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 
-```powershell
+<p align="center">
+  <a href="https://github.com/mizutop/Bill/releases/download/v1.6.3/Bill-1.6.3.apk"><strong>Download for Android</strong></a>
+  · <a href="#getting-started">Getting started</a>
+  · <a href="https://github.com/mizutop/Bill/releases">Releases</a>
+</p>
+
+## Screenshots
+
+![Bill on desktop showing a monthly calendar alongside transactions for the selected day](docs/screenshots/desktop-calendar.webp)
+
+<table align="center">
+  <tr>
+    <th>Mobile spending breakdown</th>
+    <th>Mobile themes and settings</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/mobile-spending.webp" width="264" alt="Monthly spending by category in the dark theme"></td>
+    <td align="center"><img src="docs/screenshots/mobile-settings.webp" width="264" alt="Theme palette, language options, and backup controls in the Celadon theme"></td>
+  </tr>
+</table>
+
+*Screenshots use sample data.*
+
+## Features
+
+- **Calendar and reports.** Browse transactions by year, month, or day. Filter by category or tag, see spending trends, and check how much of your budget is left.
+- **Accounts and shared expenses.** Transfer money between accounts, exchange currencies, split bills, and track partial repayments.
+- **Local backups.** Export your ledger as JSON and restore it in the browser or Android app.
+- **Themes and languages.** Choose from 24 light and dark palettes or set a custom accent. Select a language and regional format in Settings.
+
+## Getting started
+
+**Android.** Download and install the APK on Android 8.0 or later. [Bill 1.6.3](https://github.com/mizutop/Bill/releases/tag/v1.6.3)
+
+**Web.** Download or clone this repository, then open `index.html` in your browser. Bill stores your ledger in that browser. To make a backup, open **Settings → Local data** and choose **Export data**.
+
+## Development
+
+[Android build instructions](android/README.md) · [Product notes](PRODUCT.md) · [Design notes](DESIGN.md) · [Project docs](docs/)
+
+```sh
 node --test tests/ledger.test.cjs tests/ledger-i18n.test.cjs
 ```
-
-本机历史安装包在 `dist/archive/`，历次验收资料和目录迁移记录在 `archive/`。
