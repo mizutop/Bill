@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="base">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#f3f1eb" id="theme-color">
+  <title data-i18n-text>Bill · 本地记账本</title>
+  <style>
+    .bill-opening { position:fixed; z-index:30; inset:0; overflow:hidden; background:var(--paper,#f3f1eb); color:var(--accent,#305c4a); pointer-events:none; visibility:hidden; opacity:0; transition:opacity 160ms ease,visibility 0s 160ms; }
+    html[data-opening] .bill-opening { visibility:visible; opacity:1; pointer-events:auto; transition:none; }
+    html[data-opening] body > :not(.bill-opening) { visibility:hidden; }
+    html[data-opening] body { overflow:hidden; }
+    .bill-opening-mark { position:absolute; inset-block-start:25%; inset-inline-start:50%; transform:translate(-50%,-50%); display:flex; font:700 clamp(48px,14vw,88px)/1 Georgia,"Times New Roman",serif; letter-spacing:.02em; }
+    .bill-opening-part { display:block; }
+    html[data-opening] .bill-opening-part { --bill-start:translate(calc(var(--bill-x) * var(--bill-direction)),calc(var(--bill-y) * var(--bill-direction))); opacity:0; transform:var(--bill-start); }
+    html[data-opening-run] .bill-opening-part { animation:bill-letters-in 580ms cubic-bezier(.25,.7,.3,1) both; }
+    html[data-opening="vertical"] { --bill-x:0; --bill-y:.65em; }
+    html[data-opening="horizontal"] { --bill-x:.72em; --bill-y:0; }
+    html[data-opening="diagonal"] { --bill-x:.50em; --bill-y:.50em; }
+    html[data-opening="reverse-diagonal"] { --bill-x:.50em; --bill-y:-.50em; }
+    .bill-opening-part:first-child { --bill-direction:-1; }
+    .bill-opening-part:last-child { --bill-direction:1; }
+    @keyframes bill-letters-in {
+      from { opacity:0; transform:var(--bill-start); }
+      to { opacity:1; transform:translate(0,0); }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      html[data-opening] .bill-opening { display:none; }
+      html[data-opening] body > :not(.bill-opening) { visibility:revert; }
+    }
+  </style>
+  <script src="ledger-theme.js"></script>
+  <script id="bill-opening-bootstrap">
+    (() => {
+      const root = document.documentElement;
+      const variants = ['vertical','horizontal','diagonal','reverse-diagonal'];
+      let choices = variants;
+      try {
+        const theme = localStorage.getItem('heng-ledger-theme');
+        if (theme === 'custom') {
+          const preference = LedgerTheme.read(localStorage.getItem('heng-ledger-custom-theme'));
+          if (preference) {
+            LedgerTheme.paint(root, LedgerTheme.palette(preference));
+            root.dataset.theme = theme;
+            root.dataset.themeFamily = preference.mode;
+          }
+        } else if (theme && /^[a-z-]+$/.test(theme)) root.dataset.theme = theme === 'oat' ? 'cream' : theme;
+        const previous = localStorage.getItem('heng-ledger-opening');
+        choices = variants.filter(variant => variant !== previous);
+      } catch { /* Use default colors and any direction when storage is unavailable. */ }
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || new URLSearchParams(location.search).get('motion') === 'off') return;
+      const next = choices[Math.floor(Math.random() * choices.length)];
+      root.dataset.opening = next;
+      try { localStorage.setItem('heng-ledger-opening', next); } catch { /* This choice only affects the current launch. */ }
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!root.hasAttribute('data-opening')) return;
+        root.setAttribute('data-opening-run', '');
+        window.dispatchEvent(new Event('bill-opening-start'));
+      }));
+      setTimeout(() => {
+        root.removeAttribute('data-opening');
+        root.removeAttribute('data-opening-run');
+      }, 7000);
+    })();
+  </script>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/bill-favicon.png">
+  <link rel="stylesheet" href="ledger-web.css">
+  <script src="vendor/chart.umd.min.js" defer></script>
+  <script src="vendor/lunar-1.7.8.js" defer></script>
+  <script src="ledger-en.js" defer></script>
+  <script src="ledger-zh-tw.js" defer></script>
+  <script src="ledger-ja.js" defer></script>
+  <script src="ledger-es.js" defer></script>
+  <script src="ledger-fr.js" defer></script>
+  <script src="ledger-locale-extras.js" defer></script>
+  <script src="ledger-i18n.js" defer></script>
+  <script src="ledger-fx.js" defer></script>
+  <script src="ledger-web.js" defer></script>
+  <script src="ledger-analysis.js" defer></script>
+  <script src="ledger-calendar.js" defer></script>
+  <script src="ledger-chart.js" defer></script>
+  <script src="ledger-image.js" defer></script>
+  <script src="ledger-picker.js" defer></script>
+  <script src="ledger-app.js" defer></script>
+</head>
+<body>
+  <div id="bill-opening" class="bill-opening" aria-hidden="true">
+    <div class="bill-opening-mark"><span class="bill-opening-part">BI</span><span class="bill-opening-part">LL</span></div>
+  </div>
+  <a class="skip-link" href="#main" data-i18n-text>跳到主内容</a>
+<!-- Lucide Static v0.468.0, ISC license in vendor/LUCIDE-LICENSE.txt -->
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" width="0" height="0">
+    <symbol id="i-layout-dashboard" viewBox="0 0 24 24">
+  <rect width="7" height="9" x="3" y="3" rx="1" />
+  <rect width="7" height="5" x="14" y="3" rx="1" />
+  <rect width="7" height="9" x="14" y="12" rx="1" />
+  <rect width="7" height="5" x="3" y="16" rx="1" />
+</symbol>
+    <symbol id="i-calendar-days" viewBox="0 0 24 24">
+      <path d="M8 2v4m8-4v4M3 10h18"/>
+      <rect x="3" y="4" width="18" height="18" rx="2"/>
+      <path d="M8 14h.01m4 0h.01m4 0h.01M8 18h.01m4 0h.01m4 0h.01"/>
+    </symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M16 12h5m-5 0a2 2 0 0 0 0 4h5"/></symbol>
+    <symbol id="i-yuan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 7 4 5 4-5m-4 5v6m-4-5h8m-8 3h8"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18m-9-9c-5 5-5 13 0 18 5-5 5-13 0-18Z"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.3 1.5 1.5 0 0 1 1.1-2.5H18a3 3 0 0 0 3-3c0-5.1-4-9.2-9-9.2Z"/><path d="M7.5 11h.01m3-3.5h.01m4.5.5h.01m2.5 3.5h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 10h18L12 4 3 10Zm2 10h14M7 10v7m5-7v7m5-7v7"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M7 12h.01m10 0h.01"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></symbol>
+    <symbol id="i-suitcase" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3m-6 3v7m6-7v7"/></symbol>
+    <symbol id="i-paw" viewBox="0 0 24 24"><path d="M12 12c-2 0-3 2-5 4s0 5 3 4l2-1 2 1c3 1 5-2 3-4s-3-4-5-4Z"/><circle cx="5" cy="10" r="1.5"/><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="19" cy="10" r="1.5"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 11h16v9H4zM3 7h18v4H3zm9 0v13m0-13c-5 0-7-4-4-4 2 0 4 4 4 4Zm0 0c5 0 7-4 4-4-2 0-4 4-4 4Z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6l8-3Z"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/></symbol>
+    <symbol id="i-sport" viewBox="0 0 24 24"><path d="M3 10h3v4H3zm3-3h3v10H6zm9 0h3v10h-3zm3 3h3v4h-3zM9 12h6"/></symbol>
+    <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4"/></symbol>
+    <symbol id="i-pie" viewBox="0 0 24 24"><path d="M11 3a9 9 0 1 0 10 10H11Z M14 3v7h7a8 8 0 0 0-7-7Z"/></symbol>
+    <symbol id="i-chart-line" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 4 2 5-6"/></symbol>
+    <symbol id="i-chart-bar" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-4m5 4V7m5 9v-6"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h5m4 0h7M4 17h9m4 0h3"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18M19 3c-3 2-4 5-4 9h4m0-9v18"/></symbol>
+    <symbol id="i-train" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 10h14M8 14h.01m8 0h.01m-8 4-2 3m10-3 2 3"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l1 13H4L5 8Zm4 1V6a3 3 0 0 1 6 0v3"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3Zm6 10v-6h6v6"/></symbol>
+    <symbol id="i-game" viewBox="0 0 24 24"><path d="M8 7h8c3 0 4 2 5 7 .6 3-2 4-4 2l-2-2H9l-2 2c-2 2-4.6 1-4-2 1-5 2-7 5-7Zm0 2v4m-2-2h4m6-1h.01m2 2h.01"/></symbol>
+    <symbol id="i-health" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8m-4-4h8"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h12M8 8h7"/></symbol>
+    <symbol id="i-panel-left" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></symbol>
+    <symbol id="i-tags" viewBox="0 0 24 24"><path d="M9 3H3v6l9 9 6-6Z"/><path d="m13 3 8 8a2 2 0 0 1 0 2.8L16 19M7 7h.01"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m14-7-5-5-5 5m5-5v12"/></symbol>
+    <symbol id="i-settings-2" viewBox="0 0 24 24">
+  <path d="M20 7h-9" />
+  <path d="M14 17H5" />
+  <circle cx="17" cy="17" r="3" />
+  <circle cx="7" cy="7" r="3" />
+</symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+  <path d="M5 12h14" />
+  <path d="M12 5v14" />
+</symbol>
+    <symbol id="i-target" viewBox="0 0 24 24">
+  <circle cx="12" cy="12" r="10" />
+  <circle cx="12" cy="12" r="6" />
+  <circle cx="12" cy="12" r="2" />
+</symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24">
+  <path d="M7 7h10v10" />
+  <path d="M7 17 17 7" />
+</symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+  <polyline points="7 10 12 15 17 10" />
+  <line x1="12" x2="12" y1="15" y2="3" />
+</symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+  <circle cx="11" cy="11" r="8" />
+  <path d="m21 21-4.3-4.3" />
+</symbol>
+    <symbol id="i-x" viewBox="0 0 24 24">
+  <path d="M18 6 6 18" />
+  <path d="m6 6 12 12" />
+</symbol>
+  </svg>
+  <aside class="sidebar" id="app-sidebar" aria-label="Bill 导航" data-i18n-attrs="aria-label">
+    <div class="sidebar-heading">
+      <a href="#main" class="brand desktop-brand" data-view-link="ledger">Bill</a>
+      <button type="button" class="icon-button sidebar-toggle" id="sidebar-toggle" aria-label="收起侧栏" aria-expanded="true" aria-controls="app-sidebar" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-panel-left"></use></svg></button>
+    </div>
+    <nav class="view-nav" aria-label="页面" data-i18n-attrs="aria-label">
+      <button type="button" data-view="ledger" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg><span data-i18n-text>流水</span></button>
+      <button type="button" data-view="summary"><svg class="icon" aria-hidden="true"><use href="#i-layout-dashboard"></use></svg><span data-i18n-text>概览</span></button>
+      <button type="button" class="mobile-add" data-new-expense title="记一笔" data-i18n-attrs="title"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg><span class="sr-only" data-i18n-text>记一笔</span></button>
+      <button type="button" data-view="accounts"><svg class="icon" aria-hidden="true"><use href="#i-wallet"></use></svg><span data-i18n-text>账户</span></button>
+      <button type="button" data-view="settings"><svg class="icon" aria-hidden="true"><use href="#i-settings-2"></use></svg><span data-i18n-text>设置</span></button>
+      <button type="button" class="sidebar-add" data-new-expense title="记一笔" data-i18n-attrs="title"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg><span data-i18n-text>记一笔</span></button>
+    </nav>
+    <div class="rail-status" id="storage-status" data-i18n-text>本机账本</div>
+  </aside>
+  <main class="workspace" id="main" data-active-view="ledger" tabindex="-1">
+    <div class="page-title">
+      <h1 id="page-title" tabindex="-1" data-i18n-text>流水</h1>
+      <div class="period-controls">
+        <div id="period-filter">
+          <label for="month-select" class="sr-only" data-i18n-text>查看账期</label>
+          <select id="month-select"></select><span id="month-label" class="month-label" hidden><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg><time></time></span>
+        </div>
+        <div class="accounts-toolbar" id="accounts-toolbar" hidden>
+          <label class="sr-only" for="account-currency" data-i18n-text>筛选币种</label><select id="account-currency" hidden><option value="" data-i18n-text>全部币种</option></select>
+          <button type="button" class="button button-outline" id="add-transfer" data-i18n-text><svg class="icon" aria-hidden="true"><use href="#i-transfer"></use></svg>转账</button>
+          <button type="button" class="button button-primary" id="add-account" data-i18n-text><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>添加账户</button>
+        </div>
+      </div>
+      <div class="workspace-clock" id="settings-clock" hidden>
+        <div class="clock-primary">
+          <svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg>
+          <span id="today-label"></span>
+          <time id="header-time"></time>
+          <span id="header-weekday" hidden></span>
+        </div>
+        <div id="header-almanac" class="clock-almanac" hidden></div>
+      </div>
+    </div>
+
+    <div id="summary-view" hidden>
+      <div class="overview-toolbar">
+        <div class="ledger-switch overview-scope" role="group" aria-label="统计口径" data-i18n-attrs="aria-label"><button type="button" data-overview-scope="book" aria-pressed="true" data-i18n-text>账面收支</button><button type="button" data-overview-scope="cash" aria-pressed="false" data-i18n-text>账户收付</button></div>
+        <details id="overview-cash-note" class="inline-info" hidden>
+          <summary aria-label="账户收付统计说明" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg></summary>
+          <p data-i18n-text>仅统计人民币账户。转账与垫付收回见账户明细。</p>
+        </details>
+      </div>
+      <section class="overview-highlights" aria-label="本期收支和往来" data-i18n-attrs="aria-label">
+        <dl class="overview-metric" data-money-role="spend"><dt id="overview-spent-label" data-i18n-text>本人支出</dt><dd id="overview-spent"></dd></dl>
+        <dl class="overview-metric" data-money-role="income"><dt id="overview-income-label" data-i18n-text>本期收入</dt><dd id="overview-income"></dd></dl>
+        <dl class="overview-metric" id="overview-net-metric"><dt id="overview-net-label" data-i18n-text>收支差额</dt><dd id="overview-net"></dd></dl>
+        <button type="button" class="overview-metric" id="overview-due" data-money-role="due"><span data-i18n-text>全部待收 <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg></span><strong id="overview-due-value"></strong></button>
+      </section>
+      <section class="summary-balances" aria-label="预算" data-i18n-attrs="aria-label">
+        <div class="summary-balance"><span data-i18n-text>预算实余</span><strong id="balance">¥0.00</strong><small id="budget-state"></small></div>
+      </section>
+      <div class="insight-layout">
+        <section class="panel trend-panel" aria-labelledby="trend-title">
+          <header class="panel-header trend-heading"><div><h2 id="trend-title" data-i18n-text>支出走势</h2><p id="trend-range" hidden></p></div></header>
+          <div class="metric-spend" id="trend-personal-total" hidden><span data-i18n-text>本人支出</span><strong id="spent">¥0.00</strong></div>
+          <div class="trend-controls">
+            <div class="ledger-switch trend-tabs" role="group" aria-label="支出走势显示方式" data-i18n-attrs="aria-label">
+              <button type="button" data-trend-view="cumulative" aria-label="累计支出" aria-pressed="true" data-i18n-text data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-chart-line"></use></svg>累计</button>
+              <button type="button" data-trend-view="daily" aria-label="每日支出" aria-pressed="false" data-i18n-text data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-chart-bar"></use></svg>每日</button>
+            </div>
+            <div class="trend-actions">
+              <button type="button" class="button button-outline trend-toggle" id="trend-window" aria-haspopup="dialog" data-i18n-text><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg>调整区间</button>
+              <button type="button" class="button button-outline trend-toggle" id="trend-compare" aria-pressed="false" hidden data-i18n-text>对照前 14 天</button>
+            </div>
+          </div>
+          <div id="chart-legend" class="chart-legend" aria-label="图例" data-i18n-attrs="aria-label"></div>
+          <div class="trend-plot" id="trend-plot" hidden>
+            <canvas id="budget-art" aria-hidden="true"></canvas>
+          </div>
+          <div id="chart-empty" class="chart-empty" hidden>
+            <strong></strong><span class="empty-hint"></span><button type="button" class="button button-primary" id="chart-empty-add" hidden data-i18n-text>记一笔</button>
+          </div>
+          <div id="trend-reading" class="trend-reading" hidden>
+            <div class="trend-day" role="group" aria-label="查看某天支出" data-i18n-attrs="aria-label">
+              <button type="button" class="icon-button" id="trend-previous-day" aria-label="前一天" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg></button>
+              <button type="button" id="trend-day-select" class="button button-outline" aria-haspopup="dialog">
+                <svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg><span></span>
+              </button>
+              <button type="button" class="icon-button" id="trend-next-day" aria-label="后一天" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+            </div>
+            <div id="trend-day-values" class="trend-day-values" aria-live="polite" aria-atomic="true"></div>
+            <button type="button" id="trend-open-day" class="icon-button button-quiet" aria-label="查看当日账单" title="查看当日账单" data-i18n-attrs="aria-label title"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button>
+          </div>
+          <p class="chart-note" id="chart-note" hidden></p>
+          <details class="daily-data"><summary data-i18n-text>每日数据</summary><div id="daily-rows" class="daily-rows"></div></details>
+        </section>
+
+        <div class="insight-side">
+          <section class="panel goal-panel budget" aria-labelledby="goal-title" data-goal-state="unset">
+            <header class="panel-header compact"><h2 id="goal-title" data-i18n-text>消费目标</h2><button type="button" class="text-button" id="set-target" data-i18n-text>设置目标</button></header>
+            <div class="goal-line"><strong id="spending-cap" data-money-role="budget">—</strong><span id="goal-state" data-i18n-text>未设置</span></div>
+            <div id="map-scale" class="goal-scale" hidden>
+              <div class="goal-meter" id="goal-meter" role="meter" aria-label="消费目标进度" aria-describedby="goal-threshold-help" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-i18n-attrs="aria-label"><span id="track-spent"></span></div>
+              <div class="goal-thresholds" aria-hidden="true"><span>75%</span><span>90%</span></div>
+              <span id="goal-threshold-help" class="sr-only" data-i18n-text>75% 留意，90% 接近目标，100% 目标已用完</span>
+            </div>
+            <div class="goal-detail"><span id="goal-caption" data-i18n-text>未设置</span><span id="usage" hidden></span></div>
+          </section>
+          <section class="panel composition-panel" aria-labelledby="composition-title">
+            <header class="panel-header compact"><h2 id="composition-title" data-i18n-text>支出构成</h2><button type="button" class="icon-button button-quiet" id="open-composition" aria-label="分类详情" title="分类详情" data-i18n-attrs="aria-label title"><svg class="icon" aria-hidden="true"><use href="#i-pie"></use></svg></button></header>
+            <div id="category-breakdown" class="category-breakdown"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <section id="accounts-view" class="accounts-view" aria-label="账户" hidden data-i18n-attrs="aria-label">
+      <div id="account-totals" class="account-totals"></div>
+      <div id="account-filters" class="account-filters" hidden>
+        <label class="search-input account-search"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><span class="sr-only" data-i18n-text>搜索账户</span><input type="search" id="account-search" placeholder="搜索账户" autocomplete="off" data-i18n-attrs="placeholder"></label>
+      </div>
+      <div id="account-groups" class="account-groups"></div>
+      <section class="panel account-activity" id="account-activity" aria-labelledby="cash-title">
+        <header class="panel-header"><div><h2 id="cash-title" data-i18n-text>账户明细</h2><p id="activity-period" class="list-period" data-i18n-text>最近 14 天</p></div><select id="activity-account" aria-label="查看账户明细" data-i18n-attrs="aria-label"></select></header>
+        <div id="activity-history" hidden></div>
+        <div id="cash-activity"></div>
+        <footer class="list-footer"><button type="button" class="text-button" id="activity-more" aria-expanded="false" aria-controls="activity-history" data-i18n-text>查看更多</button><div class="list-pages" id="activity-pages" hidden></div></footer>
+      </section>
+    </section>
+
+    <section id="ledger-period" class="ledger-period" aria-labelledby="calendar-month">
+      <header class="calendar-header">
+        <h2 id="calendar-month"></h2>
+        <div class="period-amount"><span id="period-spending-label" data-i18n-text>本月支出</span><strong id="calendar-month-summary"></strong></div>
+      </header>
+      <div class="ledger-toolbar">
+        <div class="calendar-navigation" role="group" aria-label="切换日期" data-i18n-attrs="aria-label">
+          <button type="button" class="icon-button" id="calendar-prev" aria-label="上个月" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg></button>
+          <button type="button" class="icon-button" id="calendar-next" aria-label="下个月" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+          <details class="calendar-jump" id="calendar-jump"><summary><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg><span id="jump-trigger-label" data-i18n-text>选月份</span></summary>
+            <div class="calendar-jump-content">
+              <div class="jump-quick" id="jump-quick" hidden>
+                <div class="jump-header"><button type="button" class="icon-button" id="jump-prev-year" aria-label="上一年" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg></button><strong id="jump-year-label"></strong><button type="button" class="icon-button" id="jump-next-year" aria-label="下一年" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button></div>
+                <div class="jump-months" id="jump-months" role="group" aria-label="选择月份" data-i18n-attrs="aria-label"></div>
+              </div>
+              <div class="jump-years" id="jump-years" hidden>
+                <div class="jump-header"><button type="button" class="icon-button" id="jump-earlier-years" aria-label="前一组年份" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg></button><strong id="jump-year-range"></strong><button type="button" class="icon-button" id="jump-later-years" aria-label="后一组年份" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button></div>
+                <div class="jump-months" id="jump-year-grid" role="group" aria-label="选择年份" data-i18n-attrs="aria-label"></div>
+                <form id="jump-exact-year" class="jump-exact-year"><label class="sr-only" for="jump-year" data-i18n-text>输入年份</label><input id="jump-year" type="text" maxlength="4" inputmode="numeric" pattern="[1-9][0-9]{3}" placeholder="输入年份" required data-i18n-attrs="placeholder"><button type="submit" class="button button-outline" data-i18n-text>前往</button></form>
+              </div>
+            </div>
+          </details>
+          <button type="button" class="button button-outline" id="calendar-today" data-i18n-text>今天</button>
+        </div>
+        <div class="ledger-switches">
+          <div class="ledger-switch" role="group" aria-label="时间范围" data-i18n-attrs="aria-label">
+            <button type="button" data-period="year" aria-pressed="false" data-i18n-text>年</button>
+            <button type="button" data-period="month" aria-pressed="true" aria-label="月 · 整月账单" data-i18n-text data-i18n-attrs="aria-label">月</button>
+          </div>
+          <div class="ledger-switch" role="group" aria-label="显示方式" data-i18n-attrs="aria-label">
+            <button type="button" data-display="calendar" aria-pressed="true" data-i18n-text>日历</button>
+            <button type="button" data-display="list" aria-pressed="false" data-i18n-text>列表</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="ledger-spread" id="ledger-spread">
+    <section id="calendar-view" class="calendar" aria-label="账单日历" data-i18n-attrs="aria-label">
+      <section id="calendar-selection-summary" class="calendar-selection-summary" aria-label="所选日期" hidden data-i18n-attrs="aria-label">
+        <div><strong id="calendar-selection-label"></strong><p id="calendar-selection-meta"></p></div>
+        <button type="button" id="calendar-selection-link" class="text-button" data-i18n-text>查看列表 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button>
+      </section>
+      <section id="calendar-year" class="calendar-year" aria-labelledby="year-chart-title" hidden>
+        <header class="year-chart-header"><h3 id="year-chart-title" data-i18n-text>全年月度支出</h3><p id="year-chart-peak"></p></header>
+        <div id="year-months" class="year-months"></div>
+      </section>
+      <div id="calendar-weekdays" class="calendar-weekdays" aria-hidden="true">
+        <span data-i18n-text>一</span><span data-i18n-text>二</span><span data-i18n-text>三</span><span data-i18n-text>四</span><span data-i18n-text>五</span><span data-i18n-text>六</span><span data-i18n-text>日</span>
+      </div>
+      <div class="calendar-days" id="calendar-days" role="group" aria-label="选择日期，方向键移动，翻页键切换月份" aria-describedby="calendar-legend" data-i18n-attrs="aria-label"></div>
+      <footer class="calendar-footer" id="calendar-footer" hidden>
+        <p id="calendar-legend" data-i18n-text><span class="calendar-due-dot" aria-hidden="true"></span> 有待收垫付</p>
+        <button type="button" class="button button-quiet" id="calendar-undated" aria-pressed="false" hidden data-i18n-text>未归日</button>
+      </footer>
+    </section>
+
+    <section id="ledger-wheel" class="ledger-wheel" aria-labelledby="ledger-wheel-title" hidden>
+      <header class="wheel-header">
+        <div><h2 id="ledger-wheel-title" tabindex="-1" data-i18n-text>支出构成</h2><p id="ledger-wheel-scope"></p></div>
+        <button type="button" class="icon-button" id="export-image" aria-label="导出全月支出占比图" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg></button>
+      </header>
+      <div class="wheel-plot" id="ledger-wheel-plot">
+        <div class="wheel-graphic" aria-hidden="true"></div>
+        <div class="wheel-center"><span data-i18n-text>本人支出</span><strong id="ledger-wheel-total"></strong></div>
+      </div>
+      <ul class="wheel-legend" id="ledger-wheel-legend"></ul>
+      <p id="ledger-wheel-empty" class="wheel-empty" hidden data-i18n-text>这个范围暂无个人支出</p>
+      <p id="export-status" class="transactions-status" role="status"></p>
+    </section>
+
+    <section id="transactions-view" class="panel transactions" aria-labelledby="transactions-heading">
+      <header class="panel-header transactions-header">
+        <div><h2 id="transactions-heading" tabindex="-1" data-i18n-text>最近账单</h2><p id="expense-period" class="list-period" hidden data-i18n-text>最近 14 天</p><p id="day-detail" class="day-detail" hidden></p><p id="transaction-count" role="status" hidden></p></div>
+        <div class="transaction-actions">
+          <button type="button" class="button button-outline" id="open-all-expenses" hidden data-i18n-text>查看流水 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button>
+          <button type="button" class="button button-tonal" id="calendar-add" hidden data-i18n-text>补记这天</button>
+          <button type="button" class="text-button" id="expense-more" aria-expanded="false" aria-controls="expense-history" data-i18n-text>查看更多</button>
+        </div>
+      </header>
+      <div id="expense-history" hidden></div>
+      <div class="table-controls ledger-tools" id="ledger-tools" hidden>
+        <label class="search-input"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><span class="sr-only" data-i18n-text>搜索账单</span><input type="search" id="expense-search" placeholder="搜索账单" autocomplete="off" data-i18n-attrs="placeholder"></label>
+        <details class="ledger-sort" id="ledger-sort">
+          <summary aria-label="排序：按时间降序" data-i18n-attrs="aria-label"><svg class="icon sort-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg><span id="sort-label" data-i18n-text>按时间</span><svg class="icon sort-direction" id="sort-direction" aria-hidden="true"><use href="#i-arrow-down"></use></svg></summary>
+          <div class="sort-options" role="group" aria-label="账单排序" data-i18n-attrs="aria-label">
+            <button type="button" data-sort="time" aria-pressed="true"><span data-i18n-text>按时间</span><svg class="icon sort-direction" aria-hidden="true"><use href="#i-arrow-down"></use></svg></button>
+            <button type="button" data-sort="amount" aria-pressed="false"><span data-i18n-text>按金额</span><svg class="icon sort-direction" aria-hidden="true"><use href="#i-arrow-down"></use></svg></button>
+          </div>
+        </details>
+        <label for="category-filter" class="sr-only" data-i18n-text>按分类筛选</label><select id="category-filter"><option value="" data-i18n-text>全部分类</option></select>
+        <label for="tag-filter" class="sr-only" data-i18n-text>按标签筛选</label><select id="tag-filter" hidden><option value="" data-i18n-text>全部标签</option></select>
+        <span class="sr-only" id="expense-sort-status" role="status"></span>
+      </div>
+      <p id="transactions-status" class="transactions-status" role="status"></p>
+      <table id="expenses-table"><thead><tr><th scope="col" data-i18n-text>时间</th><th scope="col" data-i18n-text>消费内容</th><th scope="col" data-i18n-text>我的支出</th><th scope="col" data-i18n-text>操作</th></tr></thead><tbody id="expenses-body"></tbody></table>
+      <p id="empty-state" class="empty-state" data-i18n-text>这个账期还没有记录</p>
+      <footer class="list-footer list-pages" id="expense-pages" hidden></footer>
+    </section>
+    </div>
+    <section class="panel income-panel" id="ledger-income" aria-labelledby="ledger-income-title" hidden><header class="panel-header"><h2 id="ledger-income-title" data-i18n-text>收入</h2></header><div id="ledger-income-rows"></div><footer class="list-footer list-pages" id="income-pages" hidden></footer></section>
+
+    <section class="settings-view" id="settings-view" hidden aria-label="账本设置" data-i18n-attrs="aria-label">
+      <section class="settings-panel settings-budget" aria-labelledby="settings-budget-title">
+        <header class="panel-header" id="settings-budget-header"><h2 id="settings-budget-title" data-i18n-text>预算</h2></header>
+        <dl class="budget-ledger budget-primary">
+          <div data-money-role="budget"><dt data-i18n-text>当期预算</dt><dd id="budget-value">—</dd></div>
+          <div id="settings-net-metric" data-money-role="budget"><dt data-i18n-text>预算实余</dt><dd id="settings-balance">—</dd></div>
+        </dl>
+        <div class="settings-actions">
+          <button type="button" class="button button-tonal" id="target-settings"><svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg><span data-i18n-text>消费目标</span></button>
+          <button type="button" class="button button-outline" id="add-budget" data-i18n-text><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>增加预算</button>
+          <button type="button" class="button button-quiet" id="overview" data-i18n-text><svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg>月份总览</button>
+        </div>
+        <details class="budget-details">
+          <summary data-i18n-text><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>预算明细</summary>
+          <dl class="budget-ledger budget-components">
+            <div data-money-role="budget"><dt data-i18n-text>上期结余</dt><dd id="surplus-value">—</dd></div>
+            <div data-money-role="debt"><dt data-i18n-text>待还欠款</dt><dd id="debt-value">—</dd></div>
+            <div data-money-role="debt"><dt data-i18n-text>预算罚扣</dt><dd id="penalty-value">—</dd></div>
+          </dl>
+          <p id="budget-breakdown" class="field-tip"></p>
+        </details>
+      </section>
+      <section class="settings-panel settings-theme" aria-labelledby="settings-theme-title">
+        <header class="panel-header"><h2 id="settings-theme-title" data-i18n-text>主题色板</h2><span id="theme-current" role="status"></span></header>
+        <div class="theme-families">
+        <div class="theme-family theme-picker" data-palette-group="light" role="group" aria-labelledby="theme-light-label">
+          <div class="theme-family-label" id="theme-light-label" data-i18n-text>浅色主题</div>
+          <button type="button" data-theme-choice="base" aria-label="默认" title="默认" aria-pressed="true" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="blush" aria-label="浅粉" title="浅粉" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="mist" aria-label="雾蓝" title="雾蓝" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="lavender" aria-label="淡紫" title="淡紫" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="cream" aria-label="奶油" title="奶油" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="celadon" aria-label="青瓷" title="青瓷" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="peach" aria-label="蜜桃" title="蜜桃" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="mint" aria-label="薄荷" title="薄荷" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="berry" aria-label="蓝莓" title="蓝莓" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="cinnabar" aria-label="朱砂" title="朱砂" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="indigo" aria-label="靛青" title="靛青" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="umber" aria-label="琥珀" title="琥珀" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+        </div>
+        <div class="theme-family theme-picker" data-palette-group="dark" role="group" aria-labelledby="theme-dark-label">
+          <div class="theme-family-label" id="theme-dark-label" data-i18n-text>深色主题</div>
+          <button type="button" data-theme-choice="graphite" data-theme-family="dark" aria-label="石墨" title="石墨" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="nocturne" data-theme-family="dark" aria-label="夜纸" title="夜纸" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="deepsea" data-theme-family="dark" aria-label="深海" title="深海" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="pine" data-theme-family="dark" aria-label="墨松" title="墨松" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="ember" data-theme-family="dark" aria-label="余烬" title="余烬" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="ink" data-theme-family="dark" aria-label="墨黑" title="墨黑" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="plum-night" data-theme-family="dark" aria-label="夜梅" title="夜梅" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="wine" data-theme-family="dark" aria-label="绛酒" title="绛酒" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="olive-night" data-theme-family="dark" aria-label="乌榄" title="乌榄" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="bronze" data-theme-family="dark" aria-label="暗铜" title="暗铜" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="denim" data-theme-family="dark" aria-label="蓝靛" title="蓝靛" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+          <button type="button" data-theme-choice="lagoon" data-theme-family="dark" aria-label="幽青" title="幽青" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
+        </div>
+        </div>
+        <div class="custom-theme" id="custom-theme">
+          <div class="custom-theme-bar">
+            <span class="custom-theme-name" id="custom-theme-name"><svg class="icon" aria-hidden="true"><use href="#i-palette"></use></svg><span data-i18n-text>自定义</span></span>
+            <input id="custom-theme-strength" type="range" min="0" max="100" value="50" aria-label="色彩浓度" data-i18n-attrs="aria-label">
+            <button type="button" class="custom-theme-toggle" id="custom-theme-toggle" aria-controls="custom-theme-form" aria-expanded="false" aria-labelledby="custom-theme-name"><i id="custom-theme-swatch" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></i><svg class="icon custom-theme-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg></button>
+          </div>
+          <form id="custom-theme-form" class="custom-theme-form" hidden>
+            <div class="custom-theme-fields">
+              <label for="custom-theme-color"><span data-i18n-text>强调色</span><input type="color" id="custom-theme-color" value="#4d7b64"></label>
+              <label for="custom-theme-mode"><span data-i18n-text>主题模式</span><select id="custom-theme-mode"><option value="light" data-i18n-text>浅色</option><option value="dark" data-i18n-text>深色</option></select></label>
+            </div>
+            <div id="custom-theme-preview" class="custom-theme-preview"><span data-i18n-text>主题预览</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div>
+            <button type="submit" class="button button-primary" data-i18n-text>应用主题</button>
+          </form>
+        </div>
+      </section>
+      <section class="settings-panel settings-organization" aria-labelledby="settings-organization-title">
+        <header class="panel-header"><h2 id="settings-organization-title" data-i18n-text>分类与语言</h2></header>
+        <div class="settings-rows">
+          <button type="button" class="settings-row" id="manage-categories"><span class="item-icon"><svg class="icon" aria-hidden="true"><use href="#i-layout-dashboard"></use></svg></span><span data-i18n-text>管理分类<small id="category-settings-count"></small></span><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+          <button type="button" class="settings-row" id="language-pick" aria-labelledby="language-caption language-current" aria-haspopup="dialog" aria-controls="option-picker"><span class="item-icon"><svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg></span><span><span id="language-caption" data-i18n-text>语言和地区</span><small id="language-current"></small></span><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+        </div>
+      </section>
+      <section class="settings-panel settings-data" aria-labelledby="settings-data-title">
+        <header class="panel-header"><h2 id="settings-data-title" data-i18n-text>本地数据</h2></header>
+        <div class="settings-rows">
+          <button type="button" class="settings-row" id="export-book"><span class="item-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg></span><span data-i18n-text>导出数据</span></button>
+          <button type="button" class="settings-row" id="import-book"><span class="item-icon"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg></span><span data-i18n-text>恢复数据</span></button>
+        </div>
+        <button type="button" class="settings-row data-danger" id="reset-book" aria-haspopup="dialog"><span class="item-icon"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></span><span data-i18n-text>删除数据</span><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+      </section>
+    </section>
+
+    <footer class="page-footer" id="page-footer"><span id="footer-note" data-i18n-text>本机保存</span><input type="file" id="import-file" accept="application/json,.json" hidden></footer>
+  </main>
+
+  <dialog id="entry-sheet" class="entry-sheet" aria-labelledby="entry-heading"><section class="entry" aria-labelledby="entry-heading">
+        <div class="section-cap"><h2 id="entry-heading" data-i18n-text>记一笔</h2><button type="button" id="cancel-edit" class="icon-button" aria-label="关闭记账" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg><span class="sr-only" data-i18n-text>关闭</span></button></div>
+        <form id="expense-form">
+          <div class="entry-body">
+          <div class="entry-topline"><div class="ledger-switch" id="entry-kind" role="group" aria-label="收支类型" data-i18n-attrs="aria-label"><button type="button" data-entry-kind="expense" aria-pressed="true" data-i18n-text>支出</button><button type="button" data-entry-kind="income" aria-pressed="false" data-i18n-text>收入</button></div></div>
+          <div class="entry-amount">
+            <div class="amount-head"><label for="amount" id="amount-label" data-i18n-text>实付金额</label><span id="entry-currency" data-i18n-text>人民币</span></div>
+            <div class="amount-field"><span id="entry-currency-symbol" aria-hidden="true">¥</span><input id="amount" inputmode="decimal" placeholder="0.00" maxlength="15" autocomplete="off" required aria-describedby="amount-hint entry-budget-hint"></div>
+            <p id="amount-hint" class="amount-hint" hidden></p>
+            <p id="entry-fx-hint" class="amount-hint" hidden></p>
+            <p id="entry-budget-hint" class="amount-hint" hidden></p>
+          </div>
+          <div class="entry-classification" id="entry-classification">
+            <div class="entry-category-heading">
+              <span data-i18n-text>大类</span>
+              <button type="button" class="text-button" id="entry-more-categories" hidden data-i18n-text><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>添加分类</button>
+            </div>
+            <label class="search-input entry-search"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><span class="sr-only" data-i18n-text>搜索分类</span><input id="entry-category-search" type="search" placeholder="搜索分类" autocomplete="off" data-i18n-attrs="placeholder"></label>
+            <div class="entry-category-grid" id="entry-category-grid" role="group" aria-label="分类" data-i18n-attrs="aria-label"></div>
+            <div class="entry-subcategories" id="entry-subcategories" role="group" aria-label="子分类" data-i18n-attrs="aria-label"></div>
+            <select id="category" hidden aria-label="分类" data-i18n-attrs="aria-label"></select><select id="subcategory" hidden aria-label="子分类" data-i18n-attrs="aria-label"></select>
+          </div>
+          <details class="entry-tags-group" id="entry-tags-group">
+            <summary><svg class="icon" aria-hidden="true"><use href="#i-tags"></use></svg><span id="entry-tags-title" data-i18n-text>旧账标签</span><span id="picked-count" hidden></span><svg class="icon tag-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
+            <div class="entry-tag-controls">
+              <label class="search-input" id="entry-tag-search-wrap" hidden><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><input id="entry-tag-search" type="search" aria-label="搜索记账标签" placeholder="搜索标签" autocomplete="off" data-i18n-attrs="aria-label placeholder"></label>
+              <div id="entry-tags" class="tag-list" role="group" aria-labelledby="entry-tags-title"></div>
+            </div>
+          </details>
+          <label class="entry-account-label" for="entry-account" id="entry-account-label"><span data-i18n-text>付款账户</span><select id="entry-account"></select></label>
+          <button type="button" class="button button-outline" id="entry-create-account" hidden data-i18n-text>创建到账账户</button>
+          <label for="note" class="note-field" data-i18n-text>备注<input id="note" placeholder="选填" maxlength="240" autocomplete="off" data-i18n-attrs="placeholder"></label>
+          <details class="time-picker" id="entry-time">
+            <summary><span data-i18n-text>时间</span><time id="entry-clock"></time><span class="time-edit" data-i18n-text>修改</span></summary>
+            <label class="sr-only" for="expense-date" data-i18n-text>记账日期和时间</label>
+            <input id="expense-date" type="datetime-local" step="60">
+          </details>
+          <details id="expense-options" class="entry-options">
+            <summary><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg><span data-i18n-text>更多选项</span><svg class="icon option-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
+            <div class="options-body">
+              <div class="option-group entry-payment-group">
+                <fieldset class="entry-choice-stack"><legend data-i18n-text>付款方式</legend><div id="method-choices" class="entry-choice-grid"></div></fieldset>
+                <select id="method" aria-label="付款方式" hidden data-i18n-attrs="aria-label"><option value="self" data-i18n-text>自费</option><option value="aa" data-i18n-text>AA 分摊</option><option value="proxy-pay" data-i18n-text>替人垫付</option><option value="proxy-buy" data-i18n-text>请人代购</option></select>
+                <div id="aa-fields" class="form-row" hidden>
+                  <label for="people" data-i18n-text>几人 AA（含自己）<input id="people" inputmode="numeric" maxlength="3" placeholder="例如 3" data-i18n-attrs="placeholder"></label>
+                  <label for="share" data-i18n-text>我承担多少（元）<input id="share" inputmode="decimal" placeholder="留空则平分" maxlength="15" data-i18n-attrs="placeholder"></label>
+                </div>
+                <label for="reimbursed" id="reimbursement" class="checkbox-label" hidden><input type="checkbox" id="reimbursed"><span data-i18n-text>垫付款已全部收回</span></label>
+              </div>
+              <div class="option-group entry-price-group">
+                <fieldset class="entry-choice-stack"><legend data-i18n-text>优惠</legend><div id="discount-choices" class="entry-choice-grid"></div></fieldset>
+                <select id="discount" aria-label="优惠" hidden data-i18n-attrs="aria-label"><option value="" data-i18n-text>无优惠</option><option value="half" data-i18n-text>半价券</option><option value="rate" data-i18n-text>打折</option><option value="minus" data-i18n-text>立减</option></select>
+                <div class="form-row entry-offer-fields">
+                  <label for="reference" data-i18n-text>原价或参考价<input id="reference" inputmode="decimal" placeholder="可留空" maxlength="15" data-i18n-attrs="placeholder"></label>
+                  <label for="discount-value" id="discount-value-wrap" hidden><span id="discount-value-label"></span><input id="discount-value" inputmode="decimal" maxlength="15"></label>
+                </div>
+                <div id="estimate-row" class="estimate-row" hidden><span id="estimate"></span><button type="button" class="text-button" id="use-estimate" data-i18n-text>填入实付</button></div>
+              </div>
+            </div>
+          </details>
+          </div>
+          <footer class="entry-save-bar">
+          <p class="entry-feedback" id="feedback" role="status" aria-live="polite"></p>
+          <button type="submit" class="button button-primary" id="submit-expense"><span id="submit-label" data-i18n-text>保存这笔</span></button>
+          </footer>
+        </form>
+        <div class="edit-actions" id="edit-actions" hidden><button type="button" class="text-button danger-text" id="delete-expense" data-i18n-text>删除这笔</button></div>
+      </section></dialog>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <header class="dialog-header"><h2 id="dialog-title"></h2><button type="button" id="dialog-close" class="icon-button" aria-label="关闭" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg><span class="sr-only" data-i18n-text>关闭</span></button></header>
+    <div id="dialog-body"></div>
+  </dialog>
+  <dialog id="option-picker" class="option-picker" aria-labelledby="option-picker-title">
+    <header class="dialog-header"><h2 id="option-picker-title"></h2><button type="button" id="option-picker-close" class="icon-button" autofocus><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></header>
+    <label class="search-input picker-search"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><input id="option-picker-search" type="search" autocomplete="off" aria-controls="option-picker-items"></label>
+    <div class="picker-options" id="option-picker-items" role="group" aria-labelledby="option-picker-title"></div>
+    <p id="option-picker-empty" class="picker-empty" role="status" hidden></p>
+  </dialog>
+  <template id="picker-check"><svg class="icon picker-check" aria-hidden="true"><use href="#i-check"></use></svg></template>
+  <p class="toast" id="toast" role="status" hidden></p>
+  <template id="list-page-controls">
+    <span role="status"></span>
+    <div role="group" aria-label="翻页" data-i18n-attrs="aria-label">
+      <button type="button" class="icon-button" data-page-step="-1" aria-label="上一页" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg></button>
+      <label class="page-jump"><span class="sr-only" data-page-label></span><input type="text" inputmode="numeric" data-page-number maxlength="8"><span data-page-count aria-hidden="true"></span></label>
+      <button type="button" class="icon-button" data-page-step="1" aria-label="下一页" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+    </div>
+  </template>
+  <template id="history-filters">
+    <form class="history-filters" aria-label="查询历史时间范围" data-i18n-attrs="aria-label">
+      <label data-i18n-text>起始日期<input type="date" name="from"></label>
+      <label data-i18n-text>结束日期<input type="date" name="to"></label>
+      <button type="submit" class="button button-outline" data-i18n-text>查询</button>
+      <button type="reset" class="text-button" data-i18n-text>全部历史</button>
+    </form>
+  </template>
+  <noscript><p data-i18n-text>请启用 JavaScript 以使用本地账本。</p></noscript>
+</body>
+</html>

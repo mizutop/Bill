@@ -1,0 +1,17 @@
+# Local builds and archives
+/dist/
+/archive/
+/.impeccable/
+/.playwright-mcp/
+/test-results/
+/node_modules/
+
+# Local ledger exports
+/ledger-*.json
+
+# Local configuration and signing material
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
