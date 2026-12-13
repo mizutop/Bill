@@ -437,3 +437,14 @@ test('the old default category list expands, preserving existing custom lists an
   assert.deepEqual([Ledger.largeExpenseThreshold(0, 0), Ledger.largeExpenseThreshold(0, 100001),
     Ledger.largeExpenseThreshold(2024, 100001)], [30000,25001,2024]);
 });
+
+test('period income respects year boundaries and propagates FX estimates only within scope', () => {
+  const days = new Map([
+    ['2025-12-31', {amount:9900,count:1,estimated:true}],
+    ['2026-01-01', {amount:350,count:2,estimated:false}],
+    ['2026-12-31', {amount:100,count:1,estimated:true}],
+  ]);
+  assert.deepEqual(Analysis.periodIncome(days,'2026-01'), {count:2,amount:350,estimated:false});
+  assert.deepEqual(Analysis.periodIncome(days,'2026'), {count:3,amount:450,estimated:true});
+  assert.deepEqual(Analysis.periodIncome(days,'2027'), {count:0,amount:0,estimated:false});
+});

@@ -54,6 +54,21 @@ async function capture(page, name, selector) {
       await page.reload();
       await page.waitForFunction(() => !document.documentElement.hasAttribute('data-opening'));
       const navigate = view => page.locator('[data-view="' + view + '"]').click();
+      if (width === 390) {
+        await page.locator('[data-display=calendar]').click();
+        const total = await page.locator('#period-net').innerText();
+        assert.match(total, /4,?984\.00/);
+        await page.locator('[data-date="2026-12-07"]').click();
+        assert.equal(await page.locator('#period-net').innerText(), total);
+        await capture(page, 'calendar-mobile', '#main');
+        await page.locator('#calendar-quick-add').click();
+        assert.equal(await page.locator('#expense-date').inputValue(), '2026-12-07T12:00');
+        await page.locator('#cancel-edit').click();
+        await page.locator('[data-date="2026-12-09"]').click();
+        assert.equal(await page.locator('#calendar-quick-add').isVisible(), false);
+        await page.locator('button[data-period=month]').click();
+        await page.locator('[data-display=list]').click();
+      }
       await navigate('settings');
       const dialog = page.locator('#dialog');
       await page.locator('#manage-categories').click();

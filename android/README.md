@@ -1,6 +1,6 @@
 # Bill Android
 
-当前源码构建版本为 1.6.3，构建输出为 `dist/Bill-1.6.3.apk`。支持 Android 8.0 及以上版本，使用设备的 Android System WebView。样式、翻译、图表库、农历库和账本逻辑内嵌在 APK 的离线页面。同签名的旧版本可覆盖升级。将网页账本迁入 App 时，在网页设置导出 JSON，再到 App 设置中恢复。旧版游戏账单的 JSON 文件也可通过「恢复数据」导入。
+当前源码构建版本为 1.7.0，构建输出为 `dist/Bill-1.7.0.apk`。支持 Android 8.0 及以上版本，使用设备的 Android System WebView。样式、翻译、图表库、农历库和账本逻辑内嵌在 APK 的离线页面。同签名的旧版本可覆盖升级。将网页账本迁入 App 时，在网页设置导出 JSON，再到 App 设置中恢复。旧版游戏账单的 JSON 文件也可通过「恢复数据」导入。
 
 在「设置 → 语言和地区」可搜索并选择简体中文、繁體中文、English、日本語、Español、Français 及各地区格式。新建账户时可按币种名称、代码或地区查找。自定义主题在「设置 → 主题」的预设列表下方。
 
@@ -8,7 +8,7 @@
 
 ## 重新打包
 
-安装 JDK 17、Android SDK Platform 35 和 Build Tools 35.0.0。在项目根目录用 PowerShell 7 执行：
+安装 JDK 17、Android SDK Platform 35 和 Build Tools 35.0.0。在项目根目录用 Windows PowerShell 5.1 或 PowerShell 7 执行：
 
 ```powershell
 ./android/build.ps1 -JavaHome 'C:/path/to/jdk-17' -SdkRoot 'C:/path/to/Android/Sdk'

@@ -1906,18 +1906,15 @@ function renderTable() {
   if (calendarReadout) {
     const pending = range.items.reduce((sum, {expense}) => sum + Ledger.advanceDue(expense.purchase), 0);
     const spent = range.items.reduce((sum, {expense}) => sum + expense.amount, 0);
-    const incoming = calendarIncome();
-    const income = selection ? incoming.get(selection) :
-      [...incoming].filter(([date]) => date.startsWith(selectedMonth)).reduce((total,[,day]) => ({
-        count:total.count+day.count, amount:total.amount+day.amount, estimated:total.estimated||day.estimated,
-      }), {count:0,amount:0,estimated:false});
+    const income = selection ? calendarIncome().get(selection) : periodIncome(selectedMonth);
     const output = $('calendar-selection-meta');
-    showExpenseTotals(output, range.items.length + (income?.count ?? 0), spent || null, pending || null);
-    if (income?.count) {
-      const received = node('span', t('收入 {0}', (income.estimated ? '≈' : '') + '+' + money(income.amount)));
+    showExpenseTotals(output, range.items.length + (income?.count ?? 0), selection && spent ? spent : null, pending || null);
+    if (selection && income?.count) {
+      const flow = flowLabels(income, spent);
+      const received = node('span', flow.income);
       received.dataset.moneyRole = 'income';
       const net = income.amount - spent;
-      const netLabel = node('span', t('净额 {0}', (income.estimated ? '≈' : '') + (net > 0 ? '+' : '') + money(net)));
+      const netLabel = node('span', flow.net);
       netLabel.dataset.moneyRole = net < 0 ? 'spend' : net > 0 ? 'income' : 'net';
       output.append(document.createTextNode(' · '),received,document.createTextNode(' · '),netLabel);
       if (income.estimated) output.title = t('外币收入按内置参考汇率折算为人民币。');
@@ -2056,6 +2053,22 @@ function renderLedgerWheel() {
 function calendarIncome() {
   if (calendarIncomeCache?.book !== book) calendarIncomeCache = {book, values:LedgerAnalysis.cashIncomeByDay(book)};
   return calendarIncomeCache.values;
+}
+
+function periodIncome(period) {
+  const days = calendarIncome();
+  const periods = calendarIncomeCache.periods ??= new Map();
+  if (!periods.has(period)) periods.set(period, LedgerAnalysis.periodIncome(days, period));
+  return periods.get(period);
+}
+
+function flowLabels(income, spent) {
+  const net = income.amount - spent;
+  const prefix = income.estimated ? '≈' : '';
+  return {
+    income:t('收入 {0}', prefix + (income.amount > 0 ? '+' : '') + money(income.amount)),
+    net:t('净额 {0}', prefix + (net > 0 ? '+' : '') + money(net)),
+  };
 }
 
 function calendarAmount(value, estimated = false) {
@@ -2238,7 +2251,19 @@ function renderPeriod(rec) {
   const calendarData = annual ? null : LedgerAnalysis.calendar(rec, selectedMonth);
   if (calendarSelection === 'undated' && calendarData && !calendarData.undatedCount) calendarSelection = '';
   const spent = annual ? yearMonths.reduce((sum, item) => sum + item.spent, 0) : calendarData.spent;
-  $('calendar-month').textContent = annual ? localYear(year) : localMonth(selectedMonth);
+  const period = annual ? year : selectedMonth;
+  const heading = $('calendar-month');
+  const changed = heading.dataset.period && heading.dataset.period !== period;
+  heading.dataset.period = period;
+  heading.textContent = annual ? localYear(year) : localMonth(selectedMonth);
+  const income = periodIncome(period);
+  const flow = flowLabels(income, spent);
+  $('period-income').textContent = flow.income;
+  $('period-net').textContent = flow.net;
+  $('period-flow').title = income.estimated ? t('外币收入按内置参考汇率折算为人民币。') : '';
+  if (changed) animateChange(heading, [
+    {opacity:.55, transform:'translateY(5px)'}, {opacity:1, transform:'none'},
+  ], 200, 'ledger-period-change');
   $('period-spending-label').textContent = annual ? t('全年我的支出') : t('全月我的支出');
   $('calendar-month-summary').textContent = money(spent);
   $('jump-years').hidden = !annual;
@@ -2344,7 +2369,9 @@ function renderView() {
   const almanac = ledger && !expenseHistory && daySelected && calendarPeriod === 'month' ? localizedAlmanac(selection) : null;
   $('day-detail').hidden = !almanac;
   $('day-detail').textContent = almanac ? [almanac.lunar, ...almanac.festivals, almanac.term].filter(Boolean).join(' · ') : '';
-  $('calendar-add').hidden = !ledger || Boolean(expenseHistory) || !daySelected || selection >= observedDay;
+  const canBackdate = ledger && !expenseHistory && daySelected && selection < observedDay;
+  $('calendar-add').hidden = showCalendarSummary || !canBackdate;
+  $('calendar-quick-add').hidden = !showCalendarSummary || !canBackdate;
   $('ledger-tools').hidden = !ledger;
   $('expense-period').hidden = !summary && !(ledger && isRecentLedgerScope());
   renderHistory('expense', expenseHistory, !ledger);
@@ -3522,6 +3549,7 @@ for (const control of document.querySelectorAll('button[data-display]')) {
 $('calendar-undated').addEventListener('click', () => selectCalendar('undated'));
 $('open-all-expenses').addEventListener('click', () => openReportLedger());
 $('calendar-add').addEventListener('click', openCalendarEntry);
+$('calendar-quick-add').addEventListener('click', openCalendarEntry);
 $('calendar-selection-link').addEventListener('click', () => {
   document.querySelector('button[data-display=list]').click();
   $('ledger-wheel-title').focus({preventScroll:true});

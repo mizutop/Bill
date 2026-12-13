@@ -69,6 +69,17 @@ const LedgerAnalysis = (() => {
     return totals;
   }
 
+  function periodIncome(byDay, period) {
+    const result = {count:0, amount:0, estimated:false};
+    for (const [date, day] of byDay) {
+      if (!date.startsWith(period + '-')) continue;
+      result.count += day.count;
+      result.amount += day.amount;
+      result.estimated ||= day.estimated;
+    }
+    return result;
+  }
+
   function daily(rec, month, cutoff) {
     const days = Array.from({length: cutoff + 1}, () => 0);
     let unplotted = 0;
@@ -249,7 +260,7 @@ const LedgerAnalysis = (() => {
     };
   }
 
-  return {report, fortnight, expenseScope, matchesTimeline, timelineExpenses, expenseGroup, categoryTotals, spendingCategories, outstanding, advanceComposition, daysInMonth, dateIndex, expenseDate, previousMonth, calendarDay, calendar, cashIncomeByDay};
+  return {report, fortnight, expenseScope, matchesTimeline, timelineExpenses, expenseGroup, categoryTotals, spendingCategories, outstanding, advanceComposition, daysInMonth, dateIndex, expenseDate, previousMonth, calendarDay, calendar, cashIncomeByDay, periodIncome};
 })();
 
 if (typeof module !== 'undefined') module.exports = LedgerAnalysis;

@@ -299,7 +299,10 @@
 
     <section id="ledger-period" class="ledger-period" aria-labelledby="calendar-month">
       <header class="calendar-header">
-        <h2 id="calendar-month"></h2>
+        <div class="period-overview">
+          <h2 id="calendar-month"></h2>
+          <div class="period-flow" id="period-flow"><span id="period-income"></span><span id="period-net"></span></div>
+        </div>
         <div class="period-amount"><span id="period-spending-label" data-i18n-text>本月支出</span><strong id="calendar-month-summary"></strong></div>
       </header>
       <div class="ledger-toolbar">
@@ -338,7 +341,10 @@
     <section id="calendar-view" class="calendar" aria-label="账单日历" data-i18n-attrs="aria-label">
       <section id="calendar-selection-summary" class="calendar-selection-summary" aria-label="所选日期" hidden data-i18n-attrs="aria-label">
         <div><strong id="calendar-selection-label"></strong><p id="calendar-selection-meta"></p></div>
-        <button type="button" id="calendar-selection-link" class="text-button" data-i18n-text>查看列表 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button>
+        <div class="selection-actions">
+          <button type="button" id="calendar-quick-add" class="button button-tonal" hidden data-i18n-text>补记这天</button>
+          <button type="button" id="calendar-selection-link" class="text-button" data-i18n-text>查看列表 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button>
+        </div>
       </section>
       <section id="calendar-year" class="calendar-year" aria-labelledby="year-chart-title" hidden>
         <header class="year-chart-header"><h3 id="year-chart-title" data-i18n-text>全年月度支出</h3><p id="year-chart-peak"></p></header>

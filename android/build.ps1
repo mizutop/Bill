@@ -53,7 +53,8 @@ function Write-OfflinePage {
     $iconData = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $Source $iconPath)))
     $markup = $markup.Replace($icon[0].Value, $icon[0].Value.Replace($iconPath, "data:image/png;base64,$iconData"))
     $hashes = [Collections.Generic.List[string]]::new()
-    $openingHash = [Convert]::ToBase64String([Security.Cryptography.SHA256]::HashData($utf8.GetBytes($opening[0].Groups[1].Value)))
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $openingHash = [Convert]::ToBase64String($sha.ComputeHash($utf8.GetBytes($opening[0].Groups[1].Value)))
     $hashes.Add("'sha256-$openingHash'")
     $markup = $markup.Replace($opening[0].Value, '<!-- Bill opening bootstrap -->')
     $inline = [Text.StringBuilder]::new()
@@ -62,7 +63,7 @@ function Write-OfflinePage {
         $code = [IO.File]::ReadAllText((Join-Path $Source $file), $utf8).Replace("`r`n", "`n").Replace("`r", "`n")
         if ($code -match '(?i)</script|<!--') { throw "Inline-unsafe script content in $file." }
         $code = [regex]::Replace($code, '(?m)^\s*//[#@] sourceMappingURL=[^\n]*$', '')
-        $hash = [Convert]::ToBase64String([Security.Cryptography.SHA256]::HashData($utf8.GetBytes($code)))
+        $hash = [Convert]::ToBase64String($sha.ComputeHash($utf8.GetBytes($code)))
         $hashes.Add("'sha256-$hash'")
         if ($script -eq $earlyTheme[0]) {
             $markup = $markup.Replace($script.Value, '<!-- Bill theme bootstrap -->')
@@ -75,6 +76,7 @@ function Write-OfflinePage {
     if ($markup -match '(?i)<script\b|srcset=|\bsrc=|rel="stylesheet"') {
         throw 'Unexpected resource reference in Android entry page.'
     }
+    $sha.Dispose()
     $policy = "default-src 'none'; script-src $($hashes -join ' '); style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'"
     $meta = '<meta http-equiv="Content-Security-Policy" content="' + $policy + '">'
     $markup = $markup.Replace('<meta charset="utf-8">', '<meta charset="utf-8">' + $meta)
@@ -140,7 +142,8 @@ try {
     if (-not (Test-Path -LiteralPath $passFile)) {
         if (Test-Path -LiteralPath $key) { throw 'Restore the password for the existing signing key.' }
         $bytes = New-Object byte[] 24
-        [Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+        $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+        try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
         Set-Content -LiteralPath $passFile -Value ([Convert]::ToBase64String($bytes)) -Encoding ascii -NoNewline
     }
     if (-not (Test-Path -LiteralPath $key)) {

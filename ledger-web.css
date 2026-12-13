@@ -1769,3 +1769,78 @@ dialog.option-picker {
   .view-nav button { font-size:11px; }
   .entry-choice-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* Keep period totals stable while the selected day changes. */
+.ledger-period .calendar-header {
+  background:var(--accent); color:var(--on-accent);
+  border-radius:18px; padding:18px 22px; gap:12px;
+}
+.ledger-period .calendar-header h2 { color:inherit; overflow-wrap:anywhere; }
+.ledger-period .period-amount :is(span,strong) { color:inherit; }
+.ledger-period .period-amount { max-width:48%; }
+.ledger-period .period-amount strong { font-size:clamp(22px,3.4vw,36px); letter-spacing:-.025em; }
+.period-flow {
+  display:flex; flex-wrap:wrap; gap:2px 16px; margin-top:6px;
+  font-size:13px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+.ledger-period .ledger-toolbar { border:0; padding-block:10px 0; }
+.selection-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; }
+.calendar-selection-summary { padding:0 6px 8px; }
+.calendar-day[aria-pressed=true] { border-radius:10px; }
+.calendar-day[aria-current=date] .calendar-day-number {
+  background:var(--accent); color:var(--on-accent); text-decoration:none;
+  border-radius:50%; width:24px;
+}
+@media (max-width:690px) {
+  .view-nav { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .view-nav .mobile-add,.view-nav .mobile-add:hover {
+    justify-self:center; align-self:center; width:48px; height:48px; min-height:48px;
+    background:var(--accent); color:var(--on-accent); border-radius:16px;
+  }
+  .view-nav button[aria-current=page] { border-radius:14px; }
+}
+@media (max-width:690px) {
+  .ledger-period .calendar-header { padding:14px 16px; border-radius:16px; }
+  .period-overview { display:contents; }
+  .ledger-period .calendar-header { display:grid; grid-template-columns:1fr auto; gap:6px 10px; }
+  .ledger-period .calendar-header h2 { font-size:19px; min-width:0; }
+  .ledger-period .period-amount { grid-area:1/2; max-width:46vw; }
+  .period-flow { grid-column:1/-1; margin:0; font-size:12px; }
+  .calendar-selection-summary { grid-template-columns:minmax(0,1fr) minmax(0,auto); }
+  .selection-actions { max-width:46vw; }
+  .selection-actions .text-button { white-space:normal; }
+  .ledger-switch { background:var(--field); gap:0; }
+  .ledger-switch button { flex:1; }
+  .ledger-switch button[aria-pressed=true] { background:var(--card); box-shadow:inset 0 0 0 1px var(--line); }
+  .entry-topline .ledger-switch { width:100%; }
+  .entry-category-choice:not([aria-pressed=true]) { border-color:transparent; }
+  .entry-category-choice .entry-category-icon[data-category-icon] { width:30px; height:30px; border-radius:10px; color:var(--category-tone); background:var(--field); background:color-mix(in srgb,var(--category-tone) 9%,var(--card)); }
+  .ledger-switches { flex:1; justify-content:space-between; }
+  .calendar-navigation { flex:auto; justify-content:space-between; }
+  .calendar-navigation #calendar-today { margin-inline-start:auto; }
+  .ledger-period .ledger-toolbar { gap:6px; }
+  .ledger-switches .ledger-switch { flex:1; }
+  .ledger-switches button { min-width:40px; padding-inline:5px; }
+  .selection-actions { justify-content:space-between; }
+  #calendar-quick-add { min-height:44px; }
+  .entry-sheet .entry-amount { background:var(--field); border-radius:14px; padding:12px 16px; }
+}
+@media (min-width:380px) and (max-width:690px) {
+  .entry-category-grid:is(:lang(zh),:lang(ja)) { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .calendar-navigation:lang(zh) { gap:0; }
+  .calendar-navigation:lang(zh) #jump-trigger-label { position:absolute; clip-path:inset(50%); width:1px; overflow:hidden; }
+  .calendar-navigation:lang(zh) summary { justify-content:center; padding:0; width:44px; }
+  .calendar-navigation:lang(zh) #calendar-today { padding-inline:5px; }
+  .ledger-switches:lang(zh) { gap:4px; }
+}
+@media (max-width:379px) {
+  .calendar-selection-summary { grid-template-columns:1fr; gap:2px; }
+  .selection-actions { max-width:none; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .view-nav button,.calendar-day,.ledger-switch button,.entry-category-choice {
+    transition:background-color .16s ease,color .16s ease,transform .14s ease;
+  }
+  .view-nav button:active,.ledger-switch button:active,.entry-category-choice:active { transform:scale(.96); }
+  .view-nav .mobile-add:active { transform:scale(.92) rotate(8deg); }
+}
