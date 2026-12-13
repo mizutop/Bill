@@ -1,0 +1,21 @@
+name: Publish Bill 1.10.0
+on:
+  push:
+    branches: [codex/release-bill-1.10.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify release input and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(gh api repos/mizutop/Bill/git/ref/tags/v1.10.0 --jq .object.sha)" = 7b516f4bd9801c9979e94ee7c97110aa162c0b24
+          echo "8d1430ad0c7fb27239fe5230088815424de1f1958face4c01fa31837bf9f7381  dist/Bill-1.10.0.apk" | sha256sum -c -
+          gh release create v1.10.0 dist/Bill-1.10.0.apk --repo mizutop/Bill --verify-tag --title "Bill 1.10.0" --notes-file release-1.10.0.md --latest
