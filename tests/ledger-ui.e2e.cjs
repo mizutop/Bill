@@ -15,7 +15,8 @@ book.cashEntries = [{id:'salary', kind:'income', accountId:'wallet', category:'�
   amount:3600, note:'', time:'2026-12-07 18:00'}];
 
 async function expectLayout(dialog) {
-  const layout = await dialog.evaluate(element => {
+  const layout = await dialog.evaluate(async element => {
+    await Promise.allSettled(element.getAnimations().map(animation => animation.finished));
     const controls = element.querySelector('.category-toolbar').getBoundingClientRect();
     const list = element.querySelector('.category-workbench');
     const listRect = list.getBoundingClientRect();
@@ -123,9 +124,29 @@ async function capture(page, name, selector) {
       assert.equal(await organization.locator('h2').innerText(), '分类与语言');
       await organization.locator('#language-pick').click();
       const picker = page.locator('#option-picker');
+      assert.equal(await picker.locator('[data-family=en]').count(),1);
+      assert.equal(await picker.locator('[data-region=en-US]').count(),0);
+      await picker.locator('[data-family=en]').click();
+      assert.match(await picker.locator('[data-region=en-US]').innerText(),/12\/18\/2026/);
+      assert.match(await picker.locator('[data-region=en-GB]').innerText(),/18\/12\/2026/);
       await picker.getByRole('searchbox').fill('United States');
       await picker.getByRole('button', {name:/English.*美国/}).click();
       assert.equal(await organization.locator('h2').innerText(), 'Categories and language');
+      if (width === 390) {
+        await navigate('ledger');
+        await page.locator('button[data-display=calendar]').click();
+        assert.equal(await page.locator('#calendar-weekdays span').first().innerText(),'Sun');
+        assert.equal(await page.locator('#calendar-days button').first().getAttribute('data-date'),'2026-11-29');
+        await navigate('settings');
+        await organization.locator('#language-pick').click();
+        await picker.locator('[data-family=en]').click();
+        await picker.locator('[data-region=en-GB]').click();
+        await navigate('ledger');
+        assert.equal(await page.locator('#calendar-weekdays span').first().innerText(),'Mon');
+        assert.equal(await page.locator('#calendar-days button').first().getAttribute('data-date'),'2026-11-30');
+        await page.locator('button[data-display=list]').click();
+        await navigate('settings');
+      }
       await organization.locator('#language-pick').click();
       await picker.getByRole('searchbox').fill('简体中文');
       await picker.getByRole('button', {name:/简体中文.*China/}).click();
@@ -156,6 +177,10 @@ async function capture(page, name, selector) {
       }
 
       await page.locator('#theme-library > summary').click();
+      assert.equal(await page.locator('#palette-light').isVisible(),true);
+      await page.locator('#theme-dark-label').click();
+      assert.equal(await page.locator('#palette-light').isVisible(),false);
+      assert.equal(await page.locator('#palette-dark').isVisible(),true);
       const theme = id => page.locator('[data-theme-choice="' + id + '"]');
       const root = page.locator('html');
       const waitForTheme = id => page.waitForFunction(value => document.documentElement.dataset.theme === value, id);
@@ -262,6 +287,7 @@ async function capture(page, name, selector) {
     await native.waitForFunction(() => !document.documentElement.hasAttribute('data-opening'));
     await native.locator('[data-view=settings]').click();
     await native.locator('#theme-library > summary').click();
+    await native.locator('#theme-dark-label').click();
     const nativeSwitch = await native.locator('[data-theme-choice=graphite]').evaluate(swatch => {
       swatch.click();
       return {

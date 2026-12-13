@@ -41,12 +41,14 @@ const LedgerI18n = (() => {
   let selection = 'auto';
   try { selection = preferred(localStorage.getItem(storageKey)); } catch { /* Session preference only. */ }
   let active = selection === 'auto' ? resolve(systemLanguage()) : selection;
+  let currentRegion = regionFor(locale());
   const formatters = new Map();
   const languageFamily = () => supported.get(active)[1];
 
   function setPreference(value) {
     selection = preferred(value);
     active = selection === 'auto' ? resolve(systemLanguage()) : selection;
+    currentRegion = regionFor(locale());
     try { localStorage.setItem(storageKey, selection); } catch { /* Session preference only. */ }
   }
 
@@ -59,11 +61,44 @@ const LedgerI18n = (() => {
     return active === 'en' || selection === 'auto' ? deviceLocale(active) : active;
   }
 
+  const regionalWords = {
+    'zh-TW-HK':{'打车':'的士','公交地铁':'巴士與港鐵','设置':'設定','账户':'戶口','添加账户':'新增戶口','银行账户':'銀行戶口','全部账户':'所有戶口'},
+    'en-GB':{'公交地铁':'Public transport','例如 工资卡、微信零钱':'e.g. Current account, Mobile wallet'},
+    'en-AU':{'公交地铁':'Public transport','例如 工资卡、微信零钱':'e.g. Everyday account, Mobile wallet'},
+    'en-CA':{'例如 工资卡、微信零钱':'e.g. Chequing, Mobile wallet'},
+    'fr-CA':{'电子钱包':'Portefeuilles électroniques','设置':'Réglages','转账':'Transfert'},
+    'es-MX':{'记一笔':'Agregar movimiento','添加账户':'Agregar cuenta','电子钱包':'Carteras digitales'},
+    'es-AR':{'记一笔':'Registrar movimiento','添加账户':'Agregar cuenta','公交地铁':'Colectivo y subte'},
+  };
+  function firstWeekday() {
+    const tag = locale();
+    if (typeof Intl.Locale === 'function') {
+      const info = new Intl.Locale(tag);
+      const week = info.getWeekInfo?.() ?? info.weekInfo;
+      if (week) return week.firstDay % 7;
+    }
+    return /-(US|CA|JP|TW|HK|MO|MX|PH|IN|BR)(-|$)/i.test(tag) ? 0 : 1;
+  }
+
+  function regionFor(tag) {
+    return tag.match(/-([a-z]{2})(?:-|$)/i)?.[1].toUpperCase();
+  }
+
+  function regionalText(family, message, fallback) {
+    const words = regionalWords[family + '-' + currentRegion];
+    if (words && Object.prototype.hasOwnProperty.call(words,message)) return words[message];
+    if (family === 'en' && ['GB','AU','CA','NZ','IE'].includes(currentRegion) && typeof fallback === 'string') {
+      return fallback.replace(/\b([Cc])olor(s?)\b/g, '$1olour$2');
+    }
+    return fallback;
+  }
+
   function t(message, ...values) {
     const family = languageFamily();
     const messages = catalogs[family];
     const extra = Object.prototype.hasOwnProperty.call(extras, message) ? extras[message][extraColumns.indexOf(family)] : undefined;
-    const translated = extra ?? (messages && Object.prototype.hasOwnProperty.call(messages, message) ? messages[message] : message);
+    const base = extra ?? (messages && Object.prototype.hasOwnProperty.call(messages, message) ? messages[message] : message);
+    const translated = regionalText(family, message, base);
     const singular = Array.isArray(translated) && formatter(Intl.PluralRules).select(Number(values[0])) === 'one';
     const template = Array.isArray(translated) ? translated[singular ? 0 : 1] : translated;
     return values.length ? template.replace(/\{(\d+)\}/g, (placeholder, index) => values[index] ?? placeholder) : template;
@@ -119,16 +154,27 @@ const LedgerI18n = (() => {
     return terms;
   }
 
-  function languageOptions() {
+  function profileSample(key) {
+    const tag = key === 'en' ? deviceLocale('en') : key;
+    const date = formatter(Intl.DateTimeFormat,{year:'numeric',month:'2-digit',day:'2-digit',
+      hour:'numeric',minute:'2-digit',timeZone:'UTC',calendar:'gregory'},tag).format(new Date('2026-12-18T17:30:00Z'));
+    const amount = formatter(Intl.NumberFormat,{minimumFractionDigits:2},tag).format(12345.6);
+    return date + '  ·  ' + amount;
+  }
+
+  function languageOptions(onlyKey) {
     const systemLocale = deviceLocale(resolve(systemLanguage()));
     const systemHongKong = systemLocale.match(/^([a-z]+(?:-[a-z]{4})?)-HK(?:-|$)/i);
     const systemDetail = systemHongKong
       ? [displayName(systemHongKong[1], 'language'), regionName('HK')].join(' · ')
       : displayName(systemLocale, 'language');
     return [{key:'auto', label:t('跟随系统'), detail:systemDetail},
-      ...profiles.map(([key, family, label, region]) => {
+      ...profiles.filter(([key]) => !onlyKey || key === onlyKey).map(([key, family, label, region]) => {
         const languageTag = family === 'zh-TW' ? 'zh-Hant' : family === 'zh-CN' ? 'zh-Hans' : family;
-        return {key, label, lang:key, detail:region ? regionName(region) : t('跟随系统地区'),
+        const sample = catalogs[family];
+        const example = ['记一笔','账户'].map(word => sample?.[word] ?? word).join(' · ');
+        return {key, label, family, example, sample:onlyKey ? '' : profileSample(key), lang:key,
+          detail:region ? regionName(region) : t('跟随系统地区'),
           terms:[displayName(languageTag, 'language'), displayName(languageTag, 'language', 'en'),
             ...(region ? [...regionTerms(region), displayName(region, 'region', key)] : []),
             ...(region === 'GB' ? ['UK','Britain'] : region === 'US' ? ['USA','America'] : [])]};
@@ -161,7 +207,7 @@ const LedgerI18n = (() => {
   }
 
   return {t, bind, date, clockDateTime, number, currency, symbol, displayName, regionTerms, resolve, setPreference, locale,
-    languageFamily, languageOptions, normalizeDecimal, amountInput,
+    languageFamily, languageOptions, firstWeekday, normalizeDecimal, amountInput,
     language:() => active, preference:() => selection};
 })();
 

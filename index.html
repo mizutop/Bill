@@ -426,9 +426,12 @@
       <section class="settings-panel settings-theme" aria-labelledby="settings-theme-title">
         <details id="theme-library">
         <summary><span id="settings-theme-title" data-i18n-text>主题色板</span><i class="palette-sample" aria-hidden="true"></i><span id="theme-current" role="status"></span><svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
+        <div class="palette-modes ledger-switch" role="group" aria-labelledby="settings-theme-title">
+          <button type="button" id="theme-light-label" data-palette-mode="light" aria-controls="palette-light" aria-pressed="true" data-i18n-text>浅色主题</button>
+          <button type="button" id="theme-dark-label" data-palette-mode="dark" aria-controls="palette-dark" aria-pressed="false" data-i18n-text>深色主题</button>
+        </div>
         <div class="theme-families">
-        <div class="theme-family theme-picker" data-palette-group="light" role="group" aria-labelledby="theme-light-label">
-          <div class="theme-family-label" id="theme-light-label" data-i18n-text>浅色主题</div>
+        <div class="theme-family theme-picker" id="palette-light" data-palette-group="light" role="group" aria-labelledby="theme-light-label">
           <button type="button" data-theme-choice="base" aria-label="默认" title="默认" aria-pressed="true" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
           <button type="button" data-theme-choice="blush" aria-label="浅粉" title="浅粉" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
           <button type="button" data-theme-choice="mist" aria-label="雾蓝" title="雾蓝" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
@@ -442,8 +445,7 @@
           <button type="button" data-theme-choice="indigo" aria-label="靛青" title="靛青" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
           <button type="button" data-theme-choice="umber" aria-label="琥珀" title="琥珀" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
         </div>
-        <div class="theme-family theme-picker" data-palette-group="dark" role="group" aria-labelledby="theme-dark-label">
-          <div class="theme-family-label" id="theme-dark-label" data-i18n-text>深色主题</div>
+        <div class="theme-family theme-picker" id="palette-dark" data-palette-group="dark" hidden role="group" aria-labelledby="theme-dark-label">
           <button type="button" data-theme-choice="graphite" data-theme-family="dark" aria-label="石墨" title="石墨" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
           <button type="button" data-theme-choice="nocturne" data-theme-family="dark" aria-label="夜纸" title="夜纸" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>
           <button type="button" data-theme-choice="deepsea" data-theme-family="dark" aria-label="深海" title="深海" aria-pressed="false" data-i18n-attrs="aria-label title"><i aria-hidden="true"></i></button>

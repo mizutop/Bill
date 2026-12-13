@@ -14,7 +14,7 @@ const localMonth = month => formatDate(month, {year:'numeric', month:'long'});
 const shortMonth = month => formatDate(month, {month:'short'});
 const localYear = year => formatDate(String(year), {year:'numeric'});
 const localDate = day => formatDate(day, {year:'numeric', month:'short', day:'numeric'});
-const localTime = time => formatDate(time, {hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+const localTime = time => formatDate(time, {hour:'numeric', minute:'2-digit'});
 const displayTime = stamp => {
   if (!stamp || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(stamp)) return localDate(stamp);
   return localDate(stamp.slice(0, 10)) + ' ' + localTime(stamp);
@@ -499,8 +499,7 @@ function refreshHeaderClock(date = new Date(), now = Ledger.timestamp(date)) {
   const clock = $('header-time');
   const chinese = languageFamily().startsWith('zh');
   clock.dateTime = date.toISOString();
-  clock.textContent = clockDateTime(date, {hour:'numeric', minute:'2-digit', second:'2-digit',
-    ...(chinese ? {hour:'2-digit', hourCycle:'h23'} : {})});
+  clock.textContent = clockDateTime(date, {hour:'numeric', minute:'2-digit', second:'2-digit'});
   const day = now.slice(0, 10);
   const key = locale() + ':' + day;
   if (headerClockDay === key) return;
@@ -2188,6 +2187,13 @@ function calendarAmount(value, estimated = false) {
 }
 
 function renderCalendar({offset, days, undatedCount}) {
+  // LedgerAnalysis returns a Monday-based offset. Align labels and cells together.
+  const first = LedgerI18n.firstWeekday();
+  offset = (offset + 8 - first) % 7;
+  const weekdays = ['日','一','二','三','四','五','六'];
+  [...$('calendar-weekdays').children].forEach((el,index) => {
+    el.textContent = t(weekdays[(index + first) % 7]);
+  });
   const undated = $('calendar-undated');
   undated.hidden = !undatedCount;
   undated.textContent = t('未归日 {0}', countEntries(undatedCount));
@@ -3724,7 +3730,7 @@ $('calendar-days').addEventListener('keydown', event => {
   let next;
   if (Object.prototype.hasOwnProperty.call(offsets, event.key)) next = LedgerCalendar.shiftDay(date, offsets[event.key]);
   else if (event.key === 'Home' || event.key === 'End') {
-    const weekday = (new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7;
+    const weekday = (new Date(date + 'T00:00:00Z').getUTCDay() + 7 - LedgerI18n.firstWeekday()) % 7;
     next = LedgerCalendar.shiftDay(date, event.key === 'Home' ? -weekday : 6 - weekday);
   } else if (event.key === 'PageUp' || event.key === 'PageDown') {
     const month = date.slice(0,7);
@@ -3964,6 +3970,21 @@ function syncThemeChrome() {
   androidFiles?.setPaperColor(color);
 }
 
+function showPalette(mode) {
+  for (const tab of document.querySelectorAll('[data-palette-mode]')) {
+    const visible = tab.dataset.paletteMode === mode;
+    tab.setAttribute('aria-pressed', String(visible));
+    $(tab.getAttribute('aria-controls')).hidden = !visible;
+  }
+}
+for (const tab of document.querySelectorAll('[data-palette-mode]')) {
+  tab.addEventListener('click', () => {
+    const mode = tab.dataset.paletteMode;
+    showPalette(mode);
+    animateChange($('palette-' + mode), [{opacity:.55}, {opacity:1}], 145, 'palette-switch');
+  });
+}
+
 function applyTheme(theme) {
   if (theme === 'oat') theme = 'cream';
   const root = document.documentElement;
@@ -3975,6 +3996,7 @@ function applyTheme(theme) {
   else if (root.dataset.theme === 'custom') LedgerTheme.clear(root);
   root.dataset.theme = useCustom ? 'custom' : active.dataset.themeChoice;
   root.dataset.themeFamily = useCustom ? customTheme.mode : active.dataset.themeFamily ?? 'light';
+  showPalette(root.dataset.themeFamily);
   const label = useCustom ? t('自定义') : active.getAttribute('aria-label');
   if ($('theme-current').textContent !== label) $('theme-current').textContent = label;
   $('custom-theme').toggleAttribute('data-active', Boolean(useCustom));
@@ -4219,9 +4241,10 @@ const languageTrigger = $('language-pick');
 const languageCurrent = $('language-current');
 
 function renderLanguage(theme = document.documentElement.dataset.theme) {
-  document.documentElement.lang = language();
+  document.documentElement.lang = locale();
   updateStaticLanguage();
-  const selected = LedgerI18n.languageOptions().find(option => option.key === LedgerI18n.preference());
+  const preference = LedgerI18n.preference();
+  const selected = LedgerI18n.languageOptions(preference).find(option => option.key === preference);
   const localName = node('span', selected.label);
   if (selected.lang) localName.lang = selected.lang;
   languageCurrent.replaceChildren(localName, document.createTextNode(' · ' + selected.detail));

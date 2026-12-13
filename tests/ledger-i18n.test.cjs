@@ -89,3 +89,25 @@ test('locale affects visible dates and counts, with a session preference when st
   assert.match(i18n.currency(1200, 'CNY'), /12\.00$/);
   assert.doesNotMatch(i18n.currency(1200, 'JPY'), /\.00$/);
 });
+
+test('language examples and regional formats stay distinct without changing currency', () => {
+  const ui = openLedger(['zh-CN'],{});
+  const options = ui.languageOptions();
+  assert.equal(new Set(options.filter(x=>x.family).map(x=>x.example)).size,6);
+  ui.setPreference('en-US');
+  assert.equal(ui.firstWeekday(),0);
+  assert.equal(ui.t('颜色'),'Color');
+  assert.match(ui.date('2026-12-18 17:30',{hour:'numeric',minute:'2-digit'}),/PM/);
+  ui.setPreference('en-GB');
+  assert.equal(ui.firstWeekday(),1);
+  assert.equal(ui.t('颜色'),'Colour');
+  assert.equal(ui.date('2026-12-18 17:30',{hour:'numeric',minute:'2-digit'}),'17:30');
+  assert.match(ui.currency(12345,'CNY'),/123\.45/);
+  ui.setPreference('zh-HK');
+  assert.equal(ui.t('打车'),'的士');
+  assert.equal(openLedger(['en-HK'],{}).t('打车'),'Taxis & rides');
+  ui.setPreference('fr-CA');
+  assert.equal(ui.t('转账'),'Transfert');
+  ui.setPreference('es-AR');
+  assert.equal(ui.t('公交地铁'),'Colectivo y subte');
+});
