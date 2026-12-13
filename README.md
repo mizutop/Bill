@@ -9,7 +9,7 @@
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center">
-  <a href="https://github.com/mizutop/Bill/releases/download/v1.6.3/Bill-1.6.3.apk"><strong>Download for Android</strong></a>
+  <a href="https://github.com/mizutop/Bill/raw/refs/heads/main/dist/Bill-1.10.0.apk"><strong>Download for Android</strong></a>
   · <a href="#getting-started">Getting started</a>
   · <a href="https://github.com/mizutop/Bill/releases">Releases</a>
 </p>
@@ -40,7 +40,7 @@
 
 ## Getting started
 
-**Android.** Download and install the APK on Android 8.0 or later. [Bill 1.6.3](https://github.com/mizutop/Bill/releases/tag/v1.6.3)
+**Android.** Download and install the APK on Android 8.0 or later. [Bill 1.10.0](dist/Bill-1.10.0.apk)
 
 **Web.** Download or clone this repository, then open `index.html` in your browser. Bill stores your ledger in that browser. To make a backup, open **Settings → Local data** and choose **Export data**.
 

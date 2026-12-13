@@ -9,7 +9,7 @@
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
 
 <p align="center">
-  <a href="https://github.com/mizutop/Bill/releases/download/v1.6.3/Bill-1.6.3.apk"><strong>下载 Android APK</strong></a>
+  <a href="https://github.com/mizutop/Bill/raw/refs/heads/main/dist/Bill-1.10.0.apk"><strong>下载 Android APK</strong></a>
   · <a href="#开始使用">开始使用</a>
   · <a href="https://github.com/mizutop/Bill/releases">版本记录</a>
 </p>
@@ -40,7 +40,7 @@
 
 ## 开始使用
 
-**Android**　下载安装 APK，支持 Android 8.0 及以上。[Bill 1.6.3](https://github.com/mizutop/Bill/releases/tag/v1.6.3)
+**Android**　下载安装 APK，支持 Android 8.0 及以上。[Bill 1.10.0](dist/Bill-1.10.0.apk)
 
 **网页版**　下载或克隆仓库，用浏览器打开根目录的 `index.html`。账本保存在当前浏览器中。备份时在「设置 → 本地数据」选择「导出数据」。
 
