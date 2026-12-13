@@ -61,11 +61,17 @@ async function capture(page, name, selector) {
         await page.locator('[data-date="2026-12-07"]').click();
         assert.equal(await page.locator('#period-net').innerText(), total);
         await capture(page, 'calendar-mobile', '#main');
-        await page.locator('#calendar-quick-add').click();
+        assert.equal(await page.locator('#ledger-tools').isVisible(), false);
+        await page.locator('#toggle-filters').click();
+        await page.locator('#expense-search').fill('旧月卡');
+        assert.equal(await page.locator('#expenses-body tr').count(), 1);
+        await page.locator('#expense-search').fill('');
+        await page.locator('#toggle-filters').click();
+        await page.locator('#calendar-add').click();
         assert.equal(await page.locator('#expense-date').inputValue(), '2026-12-07T12:00');
         await page.locator('#cancel-edit').click();
         await page.locator('[data-date="2026-12-09"]').click();
-        assert.equal(await page.locator('#calendar-quick-add').isVisible(), false);
+        assert.equal(await page.locator('#calendar-add').isVisible(), false);
         await page.locator('button[data-period=month]').click();
         await page.locator('[data-display=list]').click();
       }
@@ -195,6 +201,10 @@ async function capture(page, name, selector) {
       await page.locator('#custom-theme-toggle').click();
       await page.locator('#custom-theme-color').fill('#b84d79');
       await page.locator('#custom-theme-mode').selectOption('dark');
+      await page.locator('.theme-roles summary').click();
+      await page.locator('#theme-page').fill('#181828');
+      await page.locator('#theme-icon').fill('#ffcc88');
+      await page.locator('#theme-ink').fill('#ffffee');
       await page.locator('#custom-theme-form button[type=submit]').click();
       await waitForTheme('custom');
       await page.locator('.theme-fade').waitFor({state:'detached'});
@@ -204,6 +214,9 @@ async function capture(page, name, selector) {
       await page.reload();
       await page.waitForFunction(() => !document.documentElement.hasAttribute('data-opening'));
       assert.equal(await root.getAttribute('data-theme'), 'custom');
+      for (const [role,color] of Object.entries({page:'#181828',icon:'#ffcc88',ink:'#ffffee'})) {
+        assert.equal(await root.evaluate((el,key) => el.style.getPropertyValue('--palette-' + key), role),color);
+      }
 
       await navigate('ledger');
       await page.locator('button[data-period=month]').click();

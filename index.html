@@ -339,13 +339,6 @@
 
     <div class="ledger-spread" id="ledger-spread">
     <section id="calendar-view" class="calendar" aria-label="账单日历" data-i18n-attrs="aria-label">
-      <section id="calendar-selection-summary" class="calendar-selection-summary" aria-label="所选日期" hidden data-i18n-attrs="aria-label">
-        <div><strong id="calendar-selection-label"></strong><p id="calendar-selection-meta"></p></div>
-        <div class="selection-actions">
-          <button type="button" id="calendar-quick-add" class="button button-tonal" hidden data-i18n-text>补记这天</button>
-          <button type="button" id="calendar-selection-link" class="text-button" data-i18n-text>查看列表 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button>
-        </div>
-      </section>
       <section id="calendar-year" class="calendar-year" aria-labelledby="year-chart-title" hidden>
         <header class="year-chart-header"><h3 id="year-chart-title" data-i18n-text>全年月度支出</h3><p id="year-chart-peak"></p></header>
         <div id="year-months" class="year-months"></div>
@@ -378,11 +371,13 @@
       <header class="panel-header transactions-header">
         <div><h2 id="transactions-heading" tabindex="-1" data-i18n-text>最近账单</h2><p id="expense-period" class="list-period" hidden data-i18n-text>最近 14 天</p><p id="day-detail" class="day-detail" hidden></p><p id="transaction-count" role="status" hidden></p></div>
         <div class="transaction-actions">
+          <button type="button" class="icon-button" id="toggle-filters" hidden aria-controls="ledger-tools" aria-expanded="false" aria-label="搜索与筛选" data-i18n-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg></button>
           <button type="button" class="button button-outline" id="open-all-expenses" hidden data-i18n-text>查看流水 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button>
           <button type="button" class="button button-tonal" id="calendar-add" hidden data-i18n-text>补记这天</button>
           <button type="button" class="text-button" id="expense-more" aria-expanded="false" aria-controls="expense-history" data-i18n-text>查看更多</button>
         </div>
       </header>
+      <p id="calendar-selection-meta" hidden aria-live="polite"></p>
       <div id="expense-history" hidden></div>
       <div class="table-controls ledger-tools" id="ledger-tools" hidden>
         <label class="search-input"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><span class="sr-only" data-i18n-text>搜索账单</span><input type="search" id="expense-search" placeholder="搜索账单" autocomplete="off" data-i18n-attrs="placeholder"></label>
@@ -472,7 +467,17 @@
               <label for="custom-theme-color"><span data-i18n-text>强调色</span><input type="color" id="custom-theme-color" value="#4d7b64"></label>
               <label for="custom-theme-mode"><span data-i18n-text>主题模式</span><select id="custom-theme-mode"><option value="light" data-i18n-text>浅色</option><option value="dark" data-i18n-text>深色</option></select></label>
             </div>
-            <div id="custom-theme-preview" class="custom-theme-preview"><span data-i18n-text>主题预览</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div>
+            <details class="theme-roles">
+              <summary data-i18n-text>分区配色</summary>
+              <div class="custom-theme-fields">
+                <label><span data-i18n-text>背景色</span><input type="color" id="theme-page"></label>
+                <label><span data-i18n-text>图标色</span><input type="color" id="theme-icon"></label>
+                <label><span data-i18n-text>文字色</span><input type="color" id="theme-ink"></label>
+                <button type="button" class="text-button" data-i18n-text id="theme-auto">自动配色</button>
+              </div>
+              <small data-i18n-text>自动调整对比度以保持清晰</small>
+            </details>
+            <div id="custom-theme-preview" class="custom-theme-preview"><svg class="icon" aria-hidden="true"><use href="#i-wallet"></use></svg><span data-i18n-text>主题预览</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div>
             <button type="submit" class="button button-primary" data-i18n-text>应用主题</button>
           </form>
         </div>

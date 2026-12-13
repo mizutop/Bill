@@ -1,5 +1,12 @@
 /* Columns match the UI catalogs: English, Traditional Chinese, Japanese, Spanish, French. */
 const LedgerLocaleExtras = {
+  '搜索与筛选': ['Search and filter','搜尋與篩選','検索と絞り込み','Buscar y filtrar','Rechercher et filtrer'],
+  '分区配色': ['Color details','分區配色','配色の詳細','Colores por elemento','Couleurs par élément'],
+  '背景色': ['Background','背景色','背景色','Fondo','Arrière-plan'],
+  '文字色': ['Text','文字色','文字色','Texto','Texte'],
+  '图标色': ['Icons','圖示色','アイコンの色','Iconos','Icônes'],
+  '自动配色': ['Auto colors','自動配色','自動配色','Colores automáticos','Couleurs automatiques'],
+  '自动调整对比度以保持清晰': ['Contrast adjusts automatically for readability','自動調整對比度以保持清晰','読みやすいようにコントラストを自動調整します','El contraste se ajusta para facilitar la lectura','Le contraste s’adapte pour faciliter la lecture'],
   '语言和地区': ['Language & region','語言與地區','言語と地域','Idioma y región','Langue et région'],
   '中国台湾': ['Taiwan, China','中國台灣','中国台湾','Taiwán, China','Taïwan, Chine'],
   '中国香港': ['Hong Kong, China','中國香港','中国香港','Hong Kong, China','Hong Kong, Chine'],

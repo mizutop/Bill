@@ -181,7 +181,7 @@ function renderHistory(prefix, history, inSummary = false) {
   const panel = $(prefix + '-history');
   const toggle = $(prefix + '-more');
   panel.hidden = !history || inSummary;
-  toggle.textContent = history && !inSummary ? t('返回近期') : t('查看更多');
+  toggle.textContent = history && !inSummary ? t('返回近期') : prefix === 'expense' ? t('历史账单') : t('查看更多');
   toggle.setAttribute('aria-expanded', String(!panel.hidden));
   if (panel.hidden) return;
   const latest = LedgerCalendar.shiftDay(observedDay, -recentDays);
@@ -260,9 +260,9 @@ function animateChange(element, frames, duration, name) {
 
 function announceViewChange(previous) {
   if (previous === activeView) return;
-  const travel = viewOrder.indexOf(previous) < viewOrder.indexOf(activeView) ? 8 : -8;
+  const travel = viewOrder.indexOf(previous) < viewOrder.indexOf(activeView) ? 5 : -5;
   for (const id of viewRegions[activeView]) {
-    animateChange($(id), [{opacity:.72, transform:'translateX(' + travel + 'px)'}, {opacity:1, transform:'none'}], 200, 'ledger-view');
+    animateChange($(id), [{opacity:.72, transform:'translateX(' + travel + 'px)'}, {opacity:1, transform:'none'}], 165, 'ledger-view');
   }
 }
 
@@ -1880,7 +1880,11 @@ function renderTable() {
   const tagId = recent ? '' : renderTagFilter(range.all);
   const tools = $('ledger-tools');
   const filterFocused = tools.contains(document.activeElement);
-  tools.hidden = recent || !(scoped.length || tagId || term || reportCategory);
+  const filtered = !recent && Boolean(reportCategory || term || tagId);
+  const toggle = $('toggle-filters');
+  const compact = !recent && !$('calendar-view').hidden;
+  toggle.hidden = !compact || !scoped.length || filtered;
+  tools.hidden = recent || (!filtered && (!scoped.length || (compact && toggle.getAttribute('aria-expanded') !== 'true')));
   if (tools.hidden && filterFocused) $('transactions-heading').focus({preventScroll:true});
   const textTags = term ? new Set(book.tags.filter(tag => matchesText(term, tag.name, tagName(tag))).map(tag => tag.id)) : null;
   const matches = recent || !(reportCategory || tagId || term) ? scoped : scoped.filter(({expense}) => {
@@ -1902,13 +1906,15 @@ function renderTable() {
   $('empty-state').textContent = !recent && (reportCategory || tagId || term) ? t('没有找到符合条件的账单')
     : expenseHistory && !recent ? t('所选时间范围内没有历史账单') : recent || restrictRecent ? t('最近 14 天暂无账单')
     : byDay ? t('这天还没有记录') : annual ? t('这一年还没有记录') : t('本月还没有记录');
-  const calendarReadout = !$('calendar-selection-summary').hidden;
+  const calendarReadout = compact && !annual && !restrictRecent;
   if (calendarReadout) {
     const pending = range.items.reduce((sum, {expense}) => sum + Ledger.advanceDue(expense.purchase), 0);
     const spent = range.items.reduce((sum, {expense}) => sum + expense.amount, 0);
     const income = selection ? calendarIncome().get(selection) : periodIncome(selectedMonth);
     const output = $('calendar-selection-meta');
-    showExpenseTotals(output, range.items.length + (income?.count ?? 0), selection && spent ? spent : null, pending || null);
+    const count = range.items.length + (income?.count ?? 0);
+    output.hidden = !count || filtered;
+    showExpenseTotals(output, count, selection && spent ? spent : null, pending || null);
     if (selection && income?.count) {
       const flow = flowLabels(income, spent);
       const received = node('span', flow.income);
@@ -1921,7 +1927,6 @@ function renderTable() {
       else output.removeAttribute('title');
     } else output.removeAttribute('title');
   }
-  const filtered = !recent && Boolean(reportCategory || term || tagId);
   const summary = $('transaction-count');
   summary.hidden = recent || (!filtered && (calendarReadout || !matches.length));
   if (!summary.hidden) {
@@ -2357,22 +2362,17 @@ function renderView() {
   $('accounts-toolbar').hidden = !accounts;
   const selection = ledgerDateFilter();
   const daySelected = selection.startsWith(selectedMonth + '-');
-  const showCalendarSummary = showCalendar && calendarPeriod === 'month';
   $('ledger-period').dataset.period = calendarPeriod;
-  $('calendar-selection-summary').hidden = !showCalendarSummary;
-  $('calendar-selection-label').textContent = daySelected ? shortDate(selection) :
-    selection === 'undated' ? t('未归日账单') : t('本月账单');
+  $('calendar-selection-meta').hidden = true;
   const annual = calendarPeriod === 'year';
-  const ledgerTitle = annual ? t('全年账单') : daySelected ? t('{0}账单', shortDate(selection))
+  const ledgerTitle = ledger && isRecentLedgerScope() ? t('最近账单') : annual ? t('全年账单') : daySelected ? t('{0}账单', shortDate(selection))
     : selection === 'undated' ? t('未归日账单') : t('全月账单');
   $('transactions-heading').textContent = summary ? t('最近账单') : expenseHistory ? t('历史账单') : ledgerTitle;
   const almanac = ledger && !expenseHistory && daySelected && calendarPeriod === 'month' ? localizedAlmanac(selection) : null;
   $('day-detail').hidden = !almanac;
   $('day-detail').textContent = almanac ? [almanac.lunar, ...almanac.festivals, almanac.term].filter(Boolean).join(' · ') : '';
   const canBackdate = ledger && !expenseHistory && daySelected && selection < observedDay;
-  $('calendar-add').hidden = showCalendarSummary || !canBackdate;
-  $('calendar-quick-add').hidden = !showCalendarSummary || !canBackdate;
-  $('ledger-tools').hidden = !ledger;
+  $('calendar-add').hidden = !canBackdate;
   $('expense-period').hidden = !summary && !(ledger && isRecentLedgerScope());
   renderHistory('expense', expenseHistory, !ledger);
   $('category-settings-count').textContent = t('{0} 个支出大类 · {1} 个收入大类', book.categories.length, book.incomeCategories.length);
@@ -2430,6 +2430,7 @@ function renderLedgerIncome() {
   if (!incomeQuery.entries.length) return;
   renderIncomePage(pageItems(incomePager, incomeQuery.entries));
   section.hidden = false;
+  if (!$('expense-search').value.trim() && !$('tag-filter').value) $('empty-state').hidden = true;
 }
 
 function renderIncomePage(entries = pageItems(incomePager)) {
@@ -3549,11 +3550,15 @@ for (const control of document.querySelectorAll('button[data-display]')) {
 $('calendar-undated').addEventListener('click', () => selectCalendar('undated'));
 $('open-all-expenses').addEventListener('click', () => openReportLedger());
 $('calendar-add').addEventListener('click', openCalendarEntry);
-$('calendar-quick-add').addEventListener('click', openCalendarEntry);
-$('calendar-selection-link').addEventListener('click', () => {
-  document.querySelector('button[data-display=list]').click();
-  $('ledger-wheel-title').focus({preventScroll:true});
-  $('ledger-wheel').scrollIntoView({block:'nearest'});
+$('toggle-filters').addEventListener('click', event => {
+  const toggle = event.currentTarget;
+  const open = toggle.getAttribute('aria-expanded') !== 'true';
+  toggle.setAttribute('aria-expanded', String(open));
+  renderTable();
+  if (open) {
+    animateChange($('ledger-tools'), [{opacity:0, transform:'translateY(-4px)'}, {opacity:1, transform:'none'}], 160, 'ledger-filters');
+    $('expense-search').focus();
+  }
 });
 $('chart-empty-add').addEventListener('click', showEntry);
 $('calendar-days').addEventListener('keydown', event => {
@@ -3824,14 +3829,24 @@ function applyTheme(theme) {
   syncThemeChrome();
 }
 
+const themeRoles = ['page','icon','ink'];
+
 function customThemeDraft() {
+  const overrides = {};
+  for (const role of themeRoles) {
+    const input = $('theme-' + role);
+    if (input.hasAttribute('data-manual')) overrides[role] = input.value;
+  }
   return {color:$('custom-theme-color').value, mode:$('custom-theme-mode').value,
-    strength:Number($('custom-theme-strength').value)};
+    strength:Number($('custom-theme-strength').value), ...overrides};
 }
 
 function previewCustomTheme() {
   const draft = customThemeDraft();
   const colors = LedgerTheme.palette(draft);
+  for (const role of themeRoles) {
+    if (!draft[role]) $('theme-' + role).value = colors[role];
+  }
   LedgerTheme.paint($('custom-theme-preview'), colors);
   $('custom-theme-swatch').style.setProperty('--custom-ring', colors.swatch);
   $('custom-theme-swatch').style.setProperty('--custom-preview-panel', colors.panel);
@@ -3845,6 +3860,11 @@ function syncCustomThemeFields() {
   $('custom-theme-color').value = color;
   $('custom-theme-mode').value = mode;
   $('custom-theme-strength').value = strength;
+  for (const role of themeRoles) {
+    const input = $('theme-' + role);
+    input.toggleAttribute('data-manual', Boolean(customTheme?.[role]));
+    if (customTheme?.[role]) input.value = customTheme[role];
+  }
   previewCustomTheme();
 }
 
@@ -3857,6 +3877,16 @@ $('custom-theme-toggle').addEventListener('click', () => showCustomTheme($('cust
 $('custom-theme-strength').addEventListener('input', () => {
   previewCustomTheme();
   showCustomTheme(true);
+});
+for (const role of themeRoles) {
+  $('theme-' + role).addEventListener('input', event => {
+    event.target.setAttribute('data-manual','');
+    previewCustomTheme();
+  });
+}
+$('theme-auto').addEventListener('click', () => {
+  for (const role of themeRoles) $('theme-' + role).removeAttribute('data-manual');
+  previewCustomTheme();
 });
 $('custom-theme-color').addEventListener('input', previewCustomTheme);
 $('custom-theme-mode').addEventListener('change', previewCustomTheme);

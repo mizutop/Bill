@@ -448,3 +448,18 @@ test('period income respects year boundaries and propagates FX estimates only wi
   assert.deepEqual(Analysis.periodIncome(days,'2026'), {count:3,amount:450,estimated:true});
   assert.deepEqual(Analysis.periodIncome(days,'2027'), {count:0,amount:0,estimated:false});
 });
+
+test('manual colors survive storage and maintain contrast across modes', () => {
+  for (const mode of ['light','dark']) {
+    const role = mode === 'dark' ? '#111111' : '#eeeeee';
+    const draft = {color:'#ff0099',mode,ink:role,icon:role,page:'#888888'};
+    assert.deepEqual(Theme.read(JSON.stringify(draft)),draft);
+    const colors = Theme.palette(draft);
+    for (const surface of ['page','panel','field','selection']) {
+      for (const key of ['ink','icon','muted','accent']) {
+        assert.ok(Theme.contrast(colors[key],colors[surface]) >= 4.5);
+      }
+    }
+  }
+  assert.equal(Theme.read('{"mode":"dark","color":"#111111","ink":"invalid"}').ink,undefined);
+});

@@ -5,10 +5,19 @@ const LedgerTheme = (() => {
   let activeFade;
   let revision = 0;
 
+  function overrides(value) {
+    const result = {};
+    for (const role of ['page','ink','icon']) {
+      const color = value?.[role];
+      if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) result[role] = color.toLowerCase();
+    }
+    return result;
+  }
+
   function read(raw) {
     try {
       const value = JSON.parse(raw);
-      if (valid(value)) return {color:value.color.toLowerCase(), mode:value.mode,
+      if (valid(value)) return {color:value.color.toLowerCase(), mode:value.mode, ...overrides(value),
         ...(Number.isInteger(value.strength) && value.strength >= 0 && value.strength <= 100 ? {strength:value.strength} : {})};
     } catch { /* An invalid preference uses the default palette. */ }
     return null;
@@ -50,17 +59,23 @@ const LedgerTheme = (() => {
     const {color:original, mode, strength = 50} = valid(preference) ? preference : defaults;
     const color = strength === 50 ? original : mix('#808080', original, .4 + strength * .012);
     const dark = mode === 'dark';
-    const ink = dark ? '#faf8f6' : '#242220';
-    const page = mix(dark ? '#161819' : '#f5f3ee', color, dark ? .10 : .06);
+    const baseInk = dark ? '#faf8f6' : '#242220';
+    const manual = overrides(preference);
+    const basePage = mix(dark ? '#161819' : '#f5f3ee', color, dark ? .10 : .06);
+    // Keep the background in the selected light/dark family.
+    const page = manual.page ? accessible(manual.page, basePage, [baseInk]) : basePage;
     const panel = mix(dark ? '#222526' : '#fffefa', color, dark ? .13 : .03);
     const field = mix(dark ? '#2c3031' : '#eeece6', color, dark ? .15 : .09);
     const selection = mix(field, color, .16);
-    const accent = accessible(color, ink, [page,panel,field,selection]);
+    const surfaces = [page,panel,field,selection];
+    const ink = manual.ink ? accessible(manual.ink, baseInk, surfaces) : baseInk;
+    const icon = accessible(manual.icon ?? mix(baseInk, panel, .36), baseInk, surfaces);
+    const accent = accessible(color, baseInk, [...surfaces, dark ? '#101112' : '#ffffff']);
     return {
-      page, panel, field, selection, ink, accent,
+      page, panel, field, selection, ink, icon, accent,
       line:mix(field, ink, dark ? .22 : .14),
-      muted:accessible(mix(ink, panel, .36), ink, [page,panel,field,selection]),
-      hover:mix(accent, ink, .18),
+      muted:accessible(mix(ink, panel, .36), baseInk, surfaces),
+      hover:mix(accent, baseInk, .18),
       fill:mix(panel, accent, .20),
       swatch:color,
     };

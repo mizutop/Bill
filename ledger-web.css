@@ -701,11 +701,6 @@ body { background:var(--rail); }
 .month-label .icon { color:var(--accent); width:16px; height:16px; flex:0 0 16px; }
 .ledger-spread[data-display=calendar] { gap:16px; margin-top:0; }
 .calendar { overflow:visible; border:1px solid var(--line); border-radius:var(--radius); padding:12px; background:var(--card); }
-.calendar-selection-summary { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; padding:4px 8px 4px 12px; margin-bottom:8px; border-radius:8px; background:var(--selection); }
-.calendar-selection-summary strong { font-weight:600; }
-.calendar-selection-summary p { font-size:12px; color:var(--muted); overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
-.calendar-selection-summary .text-button { display:inline-flex; align-items:center; gap:4px; min-height:44px; padding-inline:4px; text-decoration:none; white-space:nowrap; color:var(--accent); }
-.calendar-selection-summary .text-button .icon { width:14px; height:14px; }
 .item-icon { display:grid; place-items:center; width:34px; height:34px; border:1px solid var(--line); background:var(--card); border-radius:8px; color:var(--muted); }
 .item-icon .icon { width:16px; height:16px; }
 .calendar-weekdays { padding:8px 0; }
@@ -813,7 +808,6 @@ dialog,.entry-sheet { border-radius:12px; box-shadow:0 16px 56px #10101924; }
   .calendar-navigation :is(.icon-button,.button,input),.calendar-jump summary,.ledger-switch button { min-height:44px; }
   .calendar-navigation .icon-button { width:44px; }
   .calendar { padding:8px 4px; }
-  .calendar-selection-summary { margin:0 4px 4px; }
   .calendar-day { min-height:55px; padding:4px 0 5px; }
   .calendar-day-top .calendar-due-dot { right:2px; }
   .calendar-day-number { width:24px; height:24px; font-size:14px; }
@@ -1363,7 +1357,6 @@ dialog,.entry-sheet { box-shadow:0 12px 36px color-mix(in srgb,var(--ink) 19%, t
 .calendar-day[data-outside-month]:hover { background:var(--field); }
 .calendar-day[data-outside-month] .calendar-day-number { font-weight:500; }
 .calendar-day[data-outside-month] .calendar-lunar { color:var(--muted); }
-.calendar-selection-summary { background:transparent; border-bottom:1px solid var(--line); border-radius:0; padding:0 0 8px; }
 
 .currency-badge { display:inline-flex; align-items:center; gap:4px; }
 .currency-badge .icon { width:16px; height:16px; vertical-align:middle; }
@@ -1713,7 +1706,7 @@ dialog.option-picker {
 :root[data-theme-reveal]::view-transition-group(root) { animation:none; }
 :root[data-theme-reveal]::view-transition-old(root) { animation:none; mix-blend-mode:normal; }
 :root[data-theme-reveal]::view-transition-new(root) {
-  animation:theme-reveal 340ms cubic-bezier(.33,.68,.25,1) both;
+  animation:theme-reveal 260ms cubic-bezier(.33,.68,.25,1) both;
   will-change:clip-path;
   mix-blend-mode:normal;
 }
@@ -1784,8 +1777,6 @@ dialog.option-picker {
   font-size:13px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
 }
 .ledger-period .ledger-toolbar { border:0; padding-block:10px 0; }
-.selection-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; }
-.calendar-selection-summary { padding:0 6px 8px; }
 .calendar-day[aria-pressed=true] { border-radius:10px; }
 .calendar-day[aria-current=date] .calendar-day-number {
   background:var(--accent); color:var(--on-accent); text-decoration:none;
@@ -1806,9 +1797,6 @@ dialog.option-picker {
   .ledger-period .calendar-header h2 { font-size:19px; min-width:0; }
   .ledger-period .period-amount { grid-area:1/2; max-width:46vw; }
   .period-flow { grid-column:1/-1; margin:0; font-size:12px; }
-  .calendar-selection-summary { grid-template-columns:minmax(0,1fr) minmax(0,auto); }
-  .selection-actions { max-width:46vw; }
-  .selection-actions .text-button { white-space:normal; }
   .ledger-switch { background:var(--field); gap:0; }
   .ledger-switch button { flex:1; }
   .ledger-switch button[aria-pressed=true] { background:var(--card); box-shadow:inset 0 0 0 1px var(--line); }
@@ -1821,8 +1809,6 @@ dialog.option-picker {
   .ledger-period .ledger-toolbar { gap:6px; }
   .ledger-switches .ledger-switch { flex:1; }
   .ledger-switches button { min-width:40px; padding-inline:5px; }
-  .selection-actions { justify-content:space-between; }
-  #calendar-quick-add { min-height:44px; }
   .entry-sheet .entry-amount { background:var(--field); border-radius:14px; padding:12px 16px; }
 }
 @media (min-width:380px) and (max-width:690px) {
@@ -1833,14 +1819,29 @@ dialog.option-picker {
   .calendar-navigation:lang(zh) #calendar-today { padding-inline:5px; }
   .ledger-switches:lang(zh) { gap:4px; }
 }
-@media (max-width:379px) {
-  .calendar-selection-summary { grid-template-columns:1fr; gap:2px; }
-  .selection-actions { max-width:none; }
+#calendar-selection-meta {
+  margin:-4px 0 0; padding:0 16px 12px; color:var(--muted);
+  font-size:13px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+#toggle-filters[aria-expanded=true] { background:var(--selection); color:var(--accent); }
+.theme-roles summary { cursor:pointer; padding:10px 0; color:var(--accent); }
+.theme-roles .custom-theme-fields { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+#theme-auto { grid-column:1/-1; justify-self:start; min-height:40px; }
+.theme-roles small { color:var(--muted); }
+.custom-theme-preview { background:var(--palette-page); }
+.custom-theme-preview .icon { color:var(--palette-icon); }
+:root[data-theme=custom] :is(.view-nav [data-view]:not([aria-current]),.search-input,.settings-row,.custom-theme-name,.calendar-navigation,.icon-button) .icon {
+  color:var(--palette-icon);
+}
+@media (max-width:690px) {
+  #calendar-selection-meta { padding-inline:12px; }
+  .transactions-header .transaction-actions { gap:6px; }
+  .transactions-header :is(#calendar-add,#toggle-filters) { min-height:44px; }
 }
 @media (prefers-reduced-motion:no-preference) {
   .view-nav button,.calendar-day,.ledger-switch button,.entry-category-choice {
     transition:background-color .16s ease,color .16s ease,transform .14s ease;
   }
   .view-nav button:active,.ledger-switch button:active,.entry-category-choice:active { transform:scale(.96); }
-  .view-nav .mobile-add:active { transform:scale(.92) rotate(8deg); }
+  .view-nav .mobile-add:active { transform:scale(.94); }
 }
