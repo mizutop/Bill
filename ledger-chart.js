@@ -118,6 +118,9 @@ const LedgerChart = (() => {
   function render(canvas, report, {view, compare, selectedDay, onDay, formatMoney, lastDay = report.periodDays}) {
     charts.get(canvas)?.chart.destroy();
     charts.delete(canvas);
+    if (!report.trend.total && !report.targetPace && !(compare && report.comparable?.total)) {
+      return {series:[], drawn:false, unavailable:false};
+    }
     if (typeof Chart === 'undefined') return {series: [], drawn: false, unavailable: true};
 
     const daily = view === 'daily';

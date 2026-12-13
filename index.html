@@ -227,6 +227,7 @@
       </section>
       <section class="summary-balances" aria-label="预算" data-i18n-attrs="aria-label">
         <div class="summary-balance"><span data-i18n-text>预算实余</span><strong id="balance">¥0.00</strong><small id="budget-state"></small></div>
+        <div class="budget-track" id="budget-track" aria-hidden="true"><i></i></div>
       </section>
       <div class="insight-layout">
         <section class="panel trend-panel" aria-labelledby="trend-title">
@@ -423,7 +424,8 @@
         </details>
       </section>
       <section class="settings-panel settings-theme" aria-labelledby="settings-theme-title">
-        <header class="panel-header"><h2 id="settings-theme-title" data-i18n-text>主题色板</h2><span id="theme-current" role="status"></span></header>
+        <details id="theme-library">
+        <summary><span id="settings-theme-title" data-i18n-text>主题色板</span><i class="palette-sample" aria-hidden="true"></i><span id="theme-current" role="status"></span><svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg></summary>
         <div class="theme-families">
         <div class="theme-family theme-picker" data-palette-group="light" role="group" aria-labelledby="theme-light-label">
           <div class="theme-family-label" id="theme-light-label" data-i18n-text>浅色主题</div>
@@ -481,6 +483,7 @@
             <button type="submit" class="button button-primary" data-i18n-text>应用主题</button>
           </form>
         </div>
+        </details>
       </section>
       <section class="settings-panel settings-organization" aria-labelledby="settings-organization-title">
         <header class="panel-header"><h2 id="settings-organization-title" data-i18n-text>分类与语言</h2></header>

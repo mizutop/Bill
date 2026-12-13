@@ -1,5 +1,6 @@
 /* Columns match the UI catalogs: English, Traditional Chinese, Japanese, Spanish, French. */
 const LedgerLocaleExtras = {
+  '账本未保存。请检查可用空间并导出备份后重试。': ['Not saved. Check free space and export a backup before retrying.','帳本未儲存。請檢查可用空間並匯出備份後重試。','未保存です。空き容量を確認し、バックアップを出力して再試行してください。','No se guardó. Comprueba el espacio y exporta una copia antes de reintentar.','Échec de l’enregistrement. Vérifiez l’espace libre et exportez une sauvegarde avant de réessayer.'],
   '搜索与筛选': ['Search and filter','搜尋與篩選','検索と絞り込み','Buscar y filtrar','Rechercher et filtrer'],
   '分区配色': ['Color details','分區配色','配色の詳細','Colores por elemento','Couleurs par élément'],
   '背景色': ['Background','背景色','背景色','Fondo','Arrière-plan'],

@@ -56,6 +56,17 @@ async function capture(page, name, selector) {
       const navigate = view => page.locator('[data-view="' + view + '"]').click();
       if (width === 390) {
         await page.locator('[data-display=calendar]').click();
+        const swipe = async (dx,dy) => page.locator('#calendar-days').evaluate((target,[x,y])=>{
+          const point = (clientX,clientY) => new Touch({identifier:1,target,clientX,clientY});
+          target.dispatchEvent(new TouchEvent('touchstart',{touches:[point(180,120)]}));
+          target.dispatchEvent(new TouchEvent('touchend',{changedTouches:[point(180+x,120+y)]}));
+        },[dx,dy]);
+        await swipe(95,5);
+        assert.equal(await page.locator('#calendar-month').getAttribute('data-period'),'2026-11');
+        await swipe(-75,110);
+        assert.equal(await page.locator('#calendar-month').getAttribute('data-period'),'2026-11');
+        await swipe(-95,5);
+        assert.equal(await page.locator('#calendar-month').getAttribute('data-period'),'2026-12');
         const total = await page.locator('#period-net').innerText();
         assert.match(total, /4,?984\.00/);
         await page.locator('[data-date="2026-12-07"]').click();
@@ -144,6 +155,7 @@ async function capture(page, name, selector) {
         await navigate('settings');
       }
 
+      await page.locator('#theme-library > summary').click();
       const theme = id => page.locator('[data-theme-choice="' + id + '"]');
       const root = page.locator('html');
       const waitForTheme = id => page.waitForFunction(value => document.documentElement.dataset.theme === value, id);
@@ -249,6 +261,7 @@ async function capture(page, name, selector) {
     await native.goto(url);
     await native.waitForFunction(() => !document.documentElement.hasAttribute('data-opening'));
     await native.locator('[data-view=settings]').click();
+    await native.locator('#theme-library > summary').click();
     const nativeSwitch = await native.locator('[data-theme-choice=graphite]').evaluate(swatch => {
       swatch.click();
       return {
@@ -259,6 +272,31 @@ async function capture(page, name, selector) {
       };
     });
     assert.deepEqual(nativeSwitch, {finePointer:true, theme:'graphite', fade:true, paperSynced:true});
+    await native.evaluate(data => {
+      localStorage.setItem('heng-ledger-v1-normal', JSON.stringify(data));
+      sessionStorage.setItem('heng-ledger-v1-normal-present','yes');
+      sessionStorage.setItem('simulate-miss','once');
+    },book);
+    await native.addInitScript(()=>{
+      const get = Storage.prototype.getItem;
+      Storage.prototype.getItem = function(key){
+        if (this === localStorage && key === 'heng-ledger-v1-normal' && sessionStorage.getItem('simulate-miss')) {
+          if (sessionStorage.getItem('simulate-miss') === 'once') sessionStorage.removeItem('simulate-miss');
+          return null;
+        }
+        return get.call(this,key);
+      };
+    });
+    await native.reload();
+    await native.waitForFunction(()=>!document.documentElement.hasAttribute('data-storage-retry') && !badBook);
+    assert.equal(await native.evaluate(()=>book.accounts[0].id),'wallet');
+    await native.evaluate(()=>sessionStorage.setItem('simulate-miss','always'));
+    await native.reload();
+    await native.waitForFunction(()=>!document.documentElement.hasAttribute('data-storage-retry') && badBook);
+    assert.equal(await native.evaluate(()=>{
+      try {persist(book);return false} catch {return true}
+    }),true);
+    console.log('PASS missing storage retry and protection against overwriting the previous book');
     await native.close();
     console.log('PASS Android theme path with a desktop-sized viewport');
     assert.deepEqual(errors, []);

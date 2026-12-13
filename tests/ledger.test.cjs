@@ -463,3 +463,36 @@ test('manual colors survive storage and maintain contrast across modes', () => {
   }
   assert.equal(Theme.read('{"mode":"dark","color":"#111111","ink":"invalid"}').ink,undefined);
 });
+
+test('entry drafts isolate month rollovers and leave unrelated lists shared', () => {
+  const book = Ledger.fresh('normal','2026-11');
+  book.months['2026-11'] = {...Ledger.record(), expenses:[expense(1500,'2026-11-05 12:00')]};
+  Ledger.advanceTo(book,'2026-12');
+  const original = JSON.stringify(book);
+  const next = Ledger.entryDraft(book);
+  const nov = next.months['2026-11'];
+  nov.expenses = [...nov.expenses, expense(2800,'2026-11-07 12:00')];
+  Ledger.refreshFrom(next,'2026-11');
+  assert.equal(next.months['2026-12'].surplus,book.months['2026-12'].surplus-2800);
+  assert.equal(next.months['2026-12'].expenses,book.months['2026-12'].expenses);
+  assert.equal(JSON.stringify(book),original);
+});
+
+test('large local snapshots round-trip optional fields without changing exported backups', () => {
+  const book = Ledger.fresh('normal','2026-12');
+  book.accounts = [{id:'a',name:'wallet',kind:'cash',currency:'CNY',opening:100}];
+  book.cashEntries = [{kind:'income',id:'salary',time:'2026-12-05 12:30',accountId:'a',amount:1000,category:'work',sub:'bonus',note:'test'}];
+  assert.deepEqual(Ledger.decodeLocal(Ledger.encodeLocal(book)),book);
+  const rows=Array.from({length:17000},(_,i)=>({...expense(i+1,'2026-12-02 10:00'),note:'note '+i}));
+  rows[0].accountId='a';
+  rows[0].tagIds=['one','two'];
+  rows[1].date='2026-12-02';
+  book.months['2026-12']={...Ledger.record(),expenses:rows};
+  const packed=Ledger.encodeLocal(book);
+  assert.ok(packed.length < JSON.stringify(book).length);
+  const restored=Ledger.read(Ledger.decodeLocal(packed),'normal',true);
+  assert.deepEqual(Ledger.exportBook(restored),Ledger.exportBook(book));
+  rows[2].amount=444;
+  assert.equal(Ledger.decodeLocal(Ledger.encodeLocal(book)).months['2026-12'].expenses[2].amount,444);
+  assert.throws(()=>Ledger.decodeLocal('{"billStorage":2,"data":{"months":{},"cashEntries":[[]]}}'));
+});

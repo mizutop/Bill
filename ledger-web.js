@@ -11,6 +11,14 @@ const Ledger = (() => {
     // The ledger stores only JSON values, including dates and amounts.
     return typeof structuredClone === 'function' ? structuredClone(book) : JSON.parse(JSON.stringify(book));
   }
+  // Entry edits replace records instead of mutating them. Carry-over can
+  // change any later month header, but only touched lists need copying.
+  function entryDraft(book) {
+    const months = {};
+    for (const [key, rec] of Object.entries(book.months)) months[key] = {...rec};
+    return {...book, months};
+  }
+
   const tagColorNames = {
     clay:'朱红', coral:'珊瑚', orange:'橙橘', amber:'琥珀', yellow:'柠黄', lime:'青柠',
     olive:'橄榄', jade:'松绿', mint:'薄荷', teal:'孔雀绿', cyan:'晴蓝', blue:'靛蓝',
@@ -429,6 +437,49 @@ const Ledger = (() => {
     return next;
   }
 
+  // A single localStorage key retains atomic replacement and cross-tab checks.
+  // Pack only large snapshots. Optional payment details remain ordinary JSON.
+  function packEntries(entries, fields) {
+    return entries.map(entry => {
+      const values = fields.map(key => entry[key] ?? null);
+      const extra = {};
+      for (const key of Object.keys(entry)) if (!fields.includes(key)) extra[key] = entry[key];
+      if (Object.keys(extra).length) values.push(extra);
+      return values;
+    });
+  }
+
+  const expenseFields = ['amount','time','category','sub','note','accountId'];
+  const cashFields = ['amount','time','kind','accountId','id','note'];
+  function encodeLocal(book) {
+    const records = Object.values(book.months);
+    const count = records.reduce((n,rec) => n+rec.expenses.length,book.cashEntries.length);
+    if (count < 17000) {
+      const raw = JSON.stringify(book);
+      if (raw.length <= 2000000) return raw;
+    }
+    const months = {};
+    for (const [month,rec] of Object.entries(book.months)) {
+      months[month] = {...rec, expenses:packEntries(rec.expenses,expenseFields)};
+    }
+    return JSON.stringify({billStorage:2, data:{...book, months, cashEntries:packEntries(book.cashEntries,cashFields)}});
+  }
+
+  function decodeLocal(raw) {
+    const value = JSON.parse(raw);
+    if (value?.billStorage !== 2) return value;
+    const data = value.data;
+    function unpack(row, fields) {
+      if (!Array.isArray(row) || row.length < fields.length || row.length > fields.length+1) throw new Error('Invalid ledger row');
+      const entry = {...row[fields.length]};
+      fields.forEach((key,i) => { if (row[i] !== null) entry[key] = row[i]; });
+      return entry;
+    }
+    for (const rec of Object.values(data.months)) rec.expenses = rec.expenses.map(row => unpack(row,expenseFields));
+    data.cashEntries = data.cashEntries.map(row => unpack(row,cashFields));
+    return data;
+  }
+
   function exportBook(book) {
     const result = cloneBook(book);
     result.defaultTarget /= 100;
@@ -554,7 +605,7 @@ const Ledger = (() => {
   }
 
   return {BASE, LIMIT, MAX, tagColors, tagPresetColors, legacyTagHex, tagColorNames, normalizeTagColor, accountKinds, currencies, currencyRegions, currencyDigits, accountBalances, normalCategories, incomeCategories, fresh, record, stats, settle, nextMonth, advanceTo, refreshFrom, read, exportBook, timestamp,
-    parseAmount, convertPurchase, estimate, personalAmount, advanceReceived, advanceDue, goalPressure, largeExpenseThreshold, cloneBook, mergeLegacyBook, subcategoryColor};
+    parseAmount, convertPurchase, estimate, personalAmount, advanceReceived, advanceDue, goalPressure, largeExpenseThreshold, cloneBook, entryDraft, encodeLocal, decodeLocal, mergeLegacyBook, subcategoryColor};
 })();
 
 if (typeof module !== 'undefined') module.exports = Ledger;

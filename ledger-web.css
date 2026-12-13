@@ -1427,7 +1427,7 @@ dialog,.entry-sheet { box-shadow:0 12px 36px color-mix(in srgb,var(--ink) 19%, t
 #expenses-table th { background:transparent; }
 .ledger-spread[data-display=list] .ledger-tools :is(.search-input,.ledger-sort) { min-width:0; }
 
-.settings-theme { align-self:stretch; }
+.settings-theme { align-self:start; }
 .settings-budget { align-self:stretch; }
 #theme-current {
   max-width:55%; padding:2px 8px; border-radius:var(--control);
@@ -1844,4 +1844,53 @@ dialog.option-picker {
   }
   .view-nav button:active,.ledger-switch button:active,.entry-category-choice:active { transform:scale(.96); }
   .view-nav .mobile-add:active { transform:scale(.94); }
+}
+
+/* Compare amounts only within their month or currency. */
+#calendar-days { touch-action:pan-y pinch-zoom; }
+.calendar-day[data-flow]::after {
+  content:""; position:absolute; inset:auto 10% 1px; height:2px; border-radius:2px;
+  background:var(--cash-spend); opacity:.55; transform-origin:left; transform:scaleX(var(--day-share));
+}
+.calendar-day[data-flow=in]::after { background:var(--cash-income); }
+.account-groups { display:grid; grid-template-columns:minmax(0,1fr); gap:0; background:var(--card); border-radius:16px; border:1px solid var(--line); }
+.account-group { background:transparent; border:0; }
+.account-group:first-child .account-row:first-child { border-top:0; }
+.account-row { padding:12px 16px; }
+.account-identity { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:1px 12px; }
+.account-identity strong { font-size:15px; font-weight:600; }
+.account-identity small { font-size:12px; color:var(--muted); }
+.account-identity .icon {
+  grid-row:1/3; color:var(--palette-icon,var(--account-tone)); width:38px; height:38px; padding:9px;
+  border-radius:12px; background:var(--field); background:color-mix(in srgb,var(--account-tone) 10%,var(--card));
+}
+.account-share { display:block; margin:6px 0 0 auto; height:4px; width:min(22vw,110px); border-radius:8px; background:var(--field); }
+.account-share::before,.budget-track i { content:""; display:block; height:100%; border-radius:inherit; background:currentColor; transform:scaleX(var(--portion)); transform-origin:left; }
+.account-total { background:var(--accent); color:var(--on-accent); border:0; border-radius:18px; padding:18px; }
+.account-total :is(h2,strong,.account-total-notes span) { color:inherit; }
+.account-total .account-total-notes { color:inherit; }
+.account-total .currency-badge { background:var(--card); color:var(--ink); }
+.overview-highlights { margin-bottom:0; border-radius:16px 16px 0 0; border-bottom:0; padding:4px; }
+.summary-balances { border-radius:0 0 16px 16px; margin-top:0; padding:0 4px 14px; }
+.budget-track { height:6px; margin:0 12px; background:var(--field); border-radius:8px; }
+.budget-track i { color:var(--cash-budget); transform:scaleX(var(--remaining)); }
+.budget-track[data-over=true] { background:var(--cash-spend); }
+.no-series .trend-tabs { display:none; }
+.no-series .chart-empty strong { overflow-wrap:anywhere; }
+.no-series .chart-empty .button { flex-shrink:0; }
+.no-series .trend-controls { margin:0; justify-content:flex-end; }
+.no-series .chart-empty { min-height:0; padding:12px; background:var(--field); border:0; display:flex; justify-content:space-between; align-items:center; }
+.no-series .chart-empty strong { font-size:14px; font-weight:500; }
+.no-series .chart-empty .button { margin:0; }
+#theme-library > summary { display:flex; gap:10px; align-items:center; min-height:44px; cursor:pointer; list-style:none; }
+#theme-library > summary::-webkit-details-marker { display:none; }
+#theme-library[open] > summary .icon { transform:rotate(180deg); }
+#settings-theme-title { font-size:var(--text-section); font-weight:600; margin-inline-end:auto; }
+.palette-sample { width:52px; height:23px; flex:none; border:1px solid var(--line); border-radius:12px; background:linear-gradient(110deg,var(--accent) 35%,var(--selection) 35% 65%,var(--ink) 65%); }
+@media (max-width:800px) {
+  .settings-view { gap:10px; }
+  .settings-theme { padding-block:8px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .budget-track i { transition:transform .22s ease-out; }
 }

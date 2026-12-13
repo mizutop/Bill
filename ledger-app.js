@@ -292,6 +292,26 @@ function custody() {
   $('page-footer').hidden = !memoryOnly && !badBook;
 }
 
+// A file-origin reload can transiently expose an empty storage area. Remember
+// only that a snapshot existed, never the user's data, in the tab marker.
+const snapshotMarker = bookKey + '-present';
+function markSnapshot() {
+  try { sessionStorage.setItem(snapshotMarker, 'yes'); } catch { /* Optional tab marker. */ }
+}
+
+function missingSnapshot() {
+  try {
+    const marker = sessionStorage.getItem(snapshotMarker);
+    if (!marker) return false;
+    if (marker === 'yes') {
+      sessionStorage.setItem(snapshotMarker, 'retry');
+      document.documentElement.setAttribute('data-storage-retry', '');
+      setTimeout(() => location.reload(), 400);
+    }
+    return true;
+  } catch { return false; }
+}
+
 function load() {
   memoryOnly = false;
   badBook = false;
@@ -301,9 +321,18 @@ function load() {
     rawBook = null;
     memoryOnly = true;
   }
+  if (rawBook !== null) markSnapshot();
+  if (memory === null && rawBook === null && missingSnapshot()) {
+    // Refuse normal writes even if the single retry could not recover the data.
+    badBook = true;
+    book = Ledger.fresh('normal');
+    selectedMonth = book.current_month;
+    custody();
+    return;
+  }
   try {
     book = memory !== null ? memory
-      : rawBook ? Ledger.read(JSON.parse(rawBook), 'normal', true) : Ledger.fresh('normal');
+      : rawBook ? Ledger.read(Ledger.decodeLocal(rawBook), 'normal', true) : Ledger.fresh('normal');
     if (memory !== null) memoryOnly = true;
   } catch {
     book = Ledger.fresh('normal');
@@ -321,17 +350,19 @@ function persist(next, replaceBad = false) {
     try {
       latest = localStorage.getItem(bookKey);
     } catch {
-      memoryOnly = true;
+      throw new Error(t('账本未保存。请检查可用空间并导出备份后重试。'));
     }
     if (latest !== rawBook) throw new Error(t('另一页面刚更新了账本，请刷新后重试。'));
     if (!memoryOnly) {
-      const encoded = JSON.stringify(next);
+      const encoded = Ledger.encodeLocal(next);
       try {
         localStorage.setItem(bookKey, encoded);
         rawBook = encoded;
+        markSnapshot();
         saved = true;
       } catch {
-        memoryOnly = true;
+        // Do not acknowledge a failed write or replace the last durable snapshot.
+        throw new Error(t('账本未保存。请检查可用空间并导出备份后重试。'));
       }
     }
   }
@@ -417,6 +448,10 @@ function viewMonth(next, redraw = true) {
 
 function initializeBook() {
   load();
+  if (document.documentElement.hasAttribute('data-storage-retry')) {
+    document.body.inert = true;
+    return;
+  }
   advanceCalendar();
   const today = Ledger.timestamp().slice(0, 10);
   calendarSelection = ledgerDisplay === 'calendar' && today.startsWith(selectedMonth + '-') ? today : '';
@@ -429,7 +464,7 @@ function advanceCalendar(now = Ledger.timestamp()) {
   if (!book || badBook || book.current_month >= now.slice(0, 7)) return false;
   try {
     const previous = book.current_month;
-    const next = clone(book);
+    const next = Ledger.entryDraft(book);
     Ledger.advanceTo(next, now.slice(0, 7));
     persist(next);
     const oldKey = previous;
@@ -990,17 +1025,18 @@ function renderTrend(report) {
     onDay: day => showTrendDay(day, report),
   });
   plot.hidden = !view.drawn;
-  $('trend-reading').hidden = !trendDay;
+  $('trend-reading').hidden = !trendDay || !view.drawn;
   if (!$('trend-reading').hidden) showTrendDay(trendDay, report);
 
   const empty = $('chart-empty');
   empty.hidden = view.drawn;
+  plot.closest('.trend-panel').classList.toggle('no-series', !view.drawn);
   if (!view.drawn) {
     empty.querySelector('strong').textContent = view.unavailable ? t('图表组件暂未加载') : t('本期暂无可绘制的支出');
     empty.querySelector('.empty-hint').textContent = view.unavailable ? t('可展开每日数据查看金额') :
       '';
   }
-  $('chart-empty-add').hidden = true;
+  $('chart-empty-add').hidden = view.drawn || !isCurrent();
   const legend = $('chart-legend');
   legend.hidden = !view.drawn || (view.series.length === 1 && view.series[0].label === t('本人支出'));
   legend.replaceChildren(...view.series.map(series => {
@@ -1202,15 +1238,31 @@ function currencyOptions() {
 
 function getAccountActivityData() {
   if (accountActivityData?.book === book) return accountActivityData;
-  const rows = book.cashEntries.map(entry => ({time:entry.time, day:entry.time.slice(0, 10), entry, accountId:entry.accountId, to:entry.toAccountId}));
+  accountActivityData = {book, balances:Ledger.accountBalances(book), byId:new Map(book.accounts.map(account => [account.id, account]))};
+  return accountActivityData;
+}
+
+function activityRows(window) {
+  const cache = getAccountActivityData();
+  const key = JSON.stringify(window);
+  if (cache.key === key) return cache.rows;
+  const rows = [];
+  for (const entry of book.cashEntries) {
+    const day = entry.time.slice(0,10);
+    if (LedgerAnalysis.matchesTimeline(day, window)) rows.push({time:entry.time, day, entry, accountId:entry.accountId, to:entry.toAccountId});
+  }
   for (const [month, rec] of Object.entries(book.months)) {
+    if (!window.history && (month < window.start.slice(0,7) || month > window.today.slice(0,7))) continue;
     rec.expenses.forEach((expense, index) => {
-      if (expense.accountId) rows.push({time:expenseStamp(expense), day:LedgerAnalysis.calendarDay(expense, month), expense, accountId:expense.accountId, month, index});
+      if (!expense.accountId) return;
+      const day = LedgerAnalysis.calendarDay(expense, month);
+      if (LedgerAnalysis.matchesTimeline(day, window)) rows.push({time:expenseStamp(expense), day, expense, accountId:expense.accountId, month, index});
     });
   }
   rows.sort((a, b) => b.day.localeCompare(a.day) || b.time.localeCompare(a.time));
-  accountActivityData = {book, rows, balances:Ledger.accountBalances(book), byId:new Map(book.accounts.map(account => [account.id, account]))};
-  return accountActivityData;
+  cache.key = key;
+  cache.rows = rows;
+  return rows;
 }
 
 function renderAccounts() {
@@ -1234,10 +1286,12 @@ function renderAccounts() {
   $('add-transfer').disabled = book.accounts.length < 2;
   const totals = $('account-totals');
   totals.replaceChildren();
+  const pools = new Map();
   for (const currency of new Set(accounts.map(account => account.currency))) {
     const values = accounts.filter(account => account.currency === currency).map(account => balances.get(account.id));
     const assets = values.reduce((sum, value) => sum + Math.max(0,value), 0);
     const debts = values.reduce((sum, value) => sum - Math.min(0,value), 0);
+    pools.set(currency, {assets, debts, count:values.length});
     const card = node('section', null, 'account-total');
     card.dataset.moneyRole = assets < debts ? 'debt' : 'asset';
     const heading = node('div', null, 'account-total-heading');
@@ -1264,10 +1318,8 @@ function renderAccounts() {
     const members = visibleAccounts.filter(account => account.kind === kind);
     if (!members.length) continue;
     const section = node('section', null, 'account-group');
-    const heading = node('h2', t(label));
-    heading.append(iconGraphic(accountIcons[kind]));
     section.dataset.accountKind = kind;
-    section.append(heading);
+    section.setAttribute('aria-label', t(label));
     for (const account of members) {
       const row = button('', () => openAccount(account), 'account-row');
       const amount = node('span', null, 'account-row-amount');
@@ -1275,7 +1327,18 @@ function renderAccounts() {
       if (currencies.length > 1 && !filter.value) amount.append(node('small', account.currency));
       amount.dataset.moneyRole = balance < 0 ? 'debt' : balance > 0 ? 'asset' : 'net';
       amount.append(node('strong',accountMoney(balance,account.currency)));
-      row.append(node('span',account.name),amount,iconGraphic('chevron-right'));
+      const identity = node('span', null, 'account-identity');
+      identity.append(iconGraphic(accountIcons[kind]), node('strong',account.name), node('small',t(label)));
+      row.append(identity, amount, iconGraphic('chevron-right'));
+      const pool = pools.get(account.currency);
+      const total = pool.assets + pool.debts;
+      if (total && balance && pool.count > 1) {
+        const portion = Math.abs(balance) / total;
+        const bar = node('i', null, 'account-share');
+        bar.style.setProperty('--portion', portion);
+        bar.setAttribute('aria-hidden','true');
+        amount.append(bar);
+      }
       section.append(row);
     }
     groups.append(section);
@@ -1291,8 +1354,7 @@ function renderAccounts() {
   renderHistory('activity', activityHistory);
   $('activity-period').textContent = activityHistory ? t('历史明细') : t('最近 14 天');
   const window = timelineWindow(activityHistory);
-  const matches = getAccountActivityData().rows.filter(row =>
-    (scopeIds.has(row.accountId) || scopeIds.has(row.to)) && LedgerAnalysis.matchesTimeline(row.day, window));
+  const matches = activityRows(window).filter(row => scopeIds.has(row.accountId) || scopeIds.has(row.to));
   renderAccountActivity(pageItems(activityPager, matches));
 }
 
@@ -1607,7 +1669,24 @@ function renderBudget(rec) {
   const st = Ledger.stats(rec);
   const goal = Ledger.goalPressure(rec.target, st.spent);
   const hasGoal = goal.state !== 'unset';
-  const report = LedgerAnalysis.report(book, selectedMonth, Ledger.timestamp().slice(0, 10));
+  if (activeView === 'summary') {
+    renderOverviewMetrics(rec, st);
+  }
+  const targetAction = hasGoal ? t('调整目标') : t('设置目标');
+  $('target-settings').querySelector('span').textContent = targetAction;
+  $('budget-value').textContent = money(st.budget);
+  $('settings-balance').textContent = money(st.balance);
+  $('settings-net-metric').dataset.moneyRole = st.balance < 0 ? 'debt' : 'budget';
+  $('surplus-value').textContent = money(rec.surplus);
+  $('debt-value').textContent = money(rec.debt);
+  $('penalty-value').textContent = money(rec.penalty);
+  $('budget-breakdown').textContent = t('预算用于提示，超支仍可记账。已增加预算 {0}。', money(rec.extra));
+  if (activeView !== 'summary') return;
+  renderGoal(rec, st, goal, hasGoal, targetAction);
+}
+
+function renderOverviewMetrics(rec, st) {
+  const report = LedgerAnalysis.report(book, selectedMonth, observedDay);
   const yuanAccounts = new Set(book.accounts.filter(account => account.currency === 'CNY').map(account => account.id));
   const income = book.cashEntries.reduce((total, entry) => total +
     (entry.kind === 'income' && entry.time.startsWith(selectedMonth + '-') && entry.time.slice(0,10) <= observedDay && yuanAccounts.has(entry.accountId) ? entry.amount : 0), 0);
@@ -1632,25 +1711,26 @@ function renderBudget(rec) {
   }));
   document.querySelector('.overview-highlights').style.setProperty('--amount-length', longestValue);
   $('overview-net-metric').dataset.moneyRole = net < 0 ? 'debt' : net > 0 ? 'income' : 'net';
-  report.expenseCount = rec.expenses.length;
+  budgetPane.closest('.insight-side').querySelector('.composition-panel').hidden = st.spent === 0;
+  renderComposition(report.categories, st.spent);
+  renderTrendWindow();
+}
+
+function renderGoal(rec, st, goal, hasGoal, targetAction) {
   budgetPane.dataset.goalState = goal.state;
   $('goal-state').textContent = t(goalLabels[goal.state]);
   $('spending-cap').hidden = $('goal-state').hidden = !hasGoal;
-  const targetAction = hasGoal ? t('调整目标') : t('设置目标');
   $('set-target').textContent = targetAction;
-  $('target-settings').querySelector('span').textContent = targetAction;
   $('goal-caption').textContent = !hasGoal ? t('未设置') : goal.gap > 0 ? t('还剩 {0}', money(goal.gap)) :
     goal.gap === 0 ? t('已达到目标金额') : t('超出目标 {0}', money(-goal.gap));
   $('goal-caption').dataset.moneyRole = !hasGoal ? '' : goal.gap <= 0 ? 'debt' : 'budget';
   $('goal-caption').hidden = !hasGoal;
   $('balance').textContent = money(st.balance);
+  const track = $('budget-track');
+  track.hidden = st.budget <= 0;
+  track.dataset.over = String(st.balance < 0);
+  track.style.setProperty('--remaining', st.budget > 0 ? Math.max(0,Math.min(1,st.balance/st.budget)) : 0);
   $('spent').textContent = money(st.spent);
-  $('budget-value').textContent = money(st.budget);
-  $('settings-balance').textContent = money(st.balance);
-  $('settings-net-metric').dataset.moneyRole = st.balance < 0 ? 'debt' : 'budget';
-  $('surplus-value').textContent = money(rec.surplus);
-  $('debt-value').textContent = money(rec.debt);
-  $('penalty-value').textContent = money(rec.penalty);
   const percent = displayPercent(goal.percent);
   $('usage').hidden = !hasGoal;
   $('usage').textContent = percent;
@@ -1662,12 +1742,6 @@ function renderBudget(rec) {
   $('budget-state').textContent = st.balance < 0 ? t('已超支，仍可记账') : rec.debt || rec.surplus ? t('含上期结转') : '';
   $('budget-state').hidden = !$('budget-state').textContent;
   $('balance').closest('.summary-balance').dataset.moneyRole = st.balance < 0 ? 'debt' : 'budget';
-  $('budget-breakdown').textContent = t('预算用于提示，超支仍可记账。已增加预算 {0}。', money(rec.extra));
-  if (activeView === 'summary') {
-    budgetPane.closest('.insight-side').querySelector('.composition-panel').hidden = st.spent === 0;
-    renderComposition(report.categories, st.spent);
-    renderTrendWindow();
-  }
 }
 
 function displayPercent(percent) {
@@ -1797,7 +1871,10 @@ function renderEntryTags() {
 function renderTagFilter(items) {
   const filter = $('tag-filter');
   const previous = filter.value;
-  const used = new Set(items.flatMap(({expense}) => expense.tagIds ?? []));
+  const used = new Set();
+  if (book.tags.some(tag => tag.archived)) {
+    for (const {expense} of items) for (const id of expense.tagIds ?? []) used.add(id);
+  }
   const labels = book.tags.filter(tag => !tag.archived || used.has(tag.id));
   filter.replaceChildren(new Option(t('全部标签'), ''), ...labels.map(tag => new Option(tagName(tag), tag.id)));
   if (labels.some(tag => tag.id === previous)) filter.value = previous;
@@ -1848,6 +1925,17 @@ function openRecovery(index, month = selectedMonth) {
     }, field.label);
 }
 
+// Keep one search index, scoped to the current sort, book snapshot and locale.
+function searchIndex(items) {
+  const names = new Map();
+  const format = new Intl.NumberFormat(locale(), {style:'currency', currency:'CNY', currencyDisplay:'narrowSymbol'}).format;
+  return items.map(({expense:e}) => {
+    const key = JSON.stringify([e.category,e.sub]);
+    if (!names.has(key)) names.set(key, [e.category, e.sub, categoryName(e.category), subcategoryName(e.category,e.sub)].join('\n').toLowerCase());
+    return [e.note?.toLowerCase() ?? '', names.get(key), format(e.amount/100)];
+  });
+}
+
 function renderTable() {
   const recent = activeView === 'summary';
   const annual = !recent && calendarPeriod === 'year';
@@ -1866,18 +1954,23 @@ function renderTable() {
     expenseOrder = {book, query, items:sortedItems(items, recent ? 'time' : expenseSort, !recent && expenseSortAscending, recent ? recentBillLimit : 0)};
   }
   const scoped = expenseOrder.items;
-  if (!recent) {
-    const groups = new Map(scoped.map(({expense}) => {
+  const rebuildFilters = !recent && (expenseOrder.locale !== locale() || expenseOrder.category !== reportCategory);
+  if (rebuildFilters) {
+    expenseOrder.locale = locale();
+    expenseOrder.category = reportCategory;
+    expenseOrder.search = null;
+    const groups = new Map();
+    for (const {expense} of scoped) {
       const {key, name} = LedgerAnalysis.expenseGroup(expense);
-      return [key, name];
-    }));
+      groups.set(key, name);
+    }
     if (reportCategory && !groups.has(reportCategory)) groups.set(reportCategory, reportCategory);
     const options = [...groups].sort(([, a], [, b]) => categoryName(a).localeCompare(categoryName(b), locale()));
     const filter = $('category-filter');
     filter.replaceChildren(new Option(t('全部分类'), ''), ...options.map(([key, name]) => new Option(categoryName(name), key)));
     filter.value = reportCategory;
   }
-  const tagId = recent ? '' : renderTagFilter(range.all);
+  const tagId = recent ? '' : rebuildFilters ? renderTagFilter(range.all) : $('tag-filter').value;
   const tools = $('ledger-tools');
   const filterFocused = tools.contains(document.activeElement);
   const filtered = !recent && Boolean(reportCategory || term || tagId);
@@ -1887,11 +1980,12 @@ function renderTable() {
   tools.hidden = recent || (!filtered && (!scoped.length || (compact && toggle.getAttribute('aria-expanded') !== 'true')));
   if (tools.hidden && filterFocused) $('transactions-heading').focus({preventScroll:true});
   const textTags = term ? new Set(book.tags.filter(tag => matchesText(term, tag.name, tagName(tag))).map(tag => tag.id)) : null;
-  const matches = recent || !(reportCategory || tagId || term) ? scoped : scoped.filter(({expense}) => {
+  if (term && !recent) expenseOrder.search ??= searchIndex(scoped);
+  const matches = !filtered ? scoped : scoped.filter(({expense}, index) => {
     if (reportCategory && LedgerAnalysis.expenseGroup(expense).key !== reportCategory) return false;
     if (tagId && !expense.tagIds?.includes(tagId)) return false;
-    return !term || matchesText(term, expense.note, expense.category, expense.sub, categoryName(expense.category), subcategoryName(expense.category, expense.sub)) ||
-      expense.tagIds?.some(id => textTags.has(id)) || money(expense.amount).includes(term);
+    return !term || expenseOrder.search[index].some(text => text.includes(term)) ||
+      expense.tagIds?.some(id => textTags.has(id));
   });
   if (recent) {
     $('expense-pages').hidden = true;
@@ -2056,7 +2150,10 @@ function renderLedgerWheel() {
 }
 
 function calendarIncome() {
-  if (calendarIncomeCache?.book !== book) calendarIncomeCache = {book, values:LedgerAnalysis.cashIncomeByDay(book)};
+  const {cashEntries, accounts} = book;
+  if (calendarIncomeCache?.cashEntries !== cashEntries || calendarIncomeCache.accounts !== accounts) {
+    calendarIncomeCache = {cashEntries, accounts, values:LedgerAnalysis.cashIncomeByDay(book)};
+  }
   return calendarIncomeCache.values;
 }
 
@@ -2124,6 +2221,8 @@ function renderCalendar({offset, days, undatedCount}) {
       day.due += Ledger.advanceDue(expense.purchase);
     }
   }
+  const netFor = day => (incoming.get(day.date)?.amount ?? 0) - day.spent;
+  const peak = Math.max(...days.map(day => Math.abs(netFor(day))));
   const cells = calendarCells.map(day => {
     if (!day.date) {
       const gap = node('span', null, 'calendar-gap');
@@ -2134,6 +2233,10 @@ function renderCalendar({offset, days, undatedCount}) {
     const almanac = localizedAlmanac(day.date);
     cell.dataset.date = day.date;
     if (day.outside) cell.dataset.outsideMonth = '';
+    else if (netFor(day)) {
+      cell.dataset.flow = netFor(day) < 0 ? 'out' : 'in';
+      cell.style.setProperty('--day-share', Math.abs(netFor(day)) / peak);
+    }
     cell.tabIndex = day.date === tabDate ? 0 : -1;
     cell.setAttribute('aria-pressed', String(day.date === calendarSelection));
     if (day.date === observedDay) cell.setAttribute('aria-current', 'date');
@@ -2157,7 +2260,7 @@ function renderCalendar({offset, days, undatedCount}) {
     }
     if (day.spent || income) {
       const values = node('span',null,'calendar-day-movements');
-      values.append(calendarAmount((income?.amount ?? 0) - day.spent, income?.estimated));
+      values.append(calendarAmount(netFor(day), income?.estimated));
       cell.append(values);
     }
     return cell;
@@ -2174,7 +2277,23 @@ function selectCalendar(selection) {
   }
   const changed = selection !== calendarSelection;
   calendarSelection = selection;
-  render();
+  // A day tap changes only the selection and details, not the month's cells.
+  const grid = $('calendar-days');
+  const cell = selection.length === 10 && grid.querySelector('[data-date="' + selection + '"]:not([data-outside-month])');
+  if (cell && activeView === 'ledger' && !$('calendar-view').hidden && calendarPeriod === 'month') {
+    for (const day of grid.querySelectorAll('button')) {
+      if (day.tabIndex === 0 && day !== cell) day.tabIndex = -1;
+      if (day !== cell && day.getAttribute('aria-pressed') === 'true') day.setAttribute('aria-pressed','false');
+    }
+    cell.tabIndex = 0;
+    cell.setAttribute('aria-pressed','true');
+    $('calendar-undated').setAttribute('aria-pressed','false');
+    renderPeriodButtons(false);
+    $('transactions-status').textContent = '';
+    renderView();
+    renderTable();
+    renderLedgerIncome();
+  } else render();
   if (changed) animateChange($('calendar-selection-meta'), [{opacity:.74}, {opacity:1}], 140, 'ledger-calendar-readout');
 }
 
@@ -2244,6 +2363,19 @@ function periodStep(step) {
   return selectedMonth === '9999-12' ? '' : Ledger.nextMonth(selectedMonth) + '-01';
 }
 
+function renderPeriodButtons(annual) {
+  for (const item of document.querySelectorAll('button[data-period]')) {
+    const returnToMonth = item.dataset.period === 'month' && !annual && Boolean(calendarSelection);
+    item.setAttribute('aria-pressed', String(item.dataset.period === calendarPeriod && !returnToMonth));
+    if (item.dataset.period === 'month') {
+      const label = returnToMonth ? t('月 · 返回整月账单') : t('月 · 整月账单');
+      item.setAttribute('aria-label', label);
+      item.title = label;
+      item.toggleAttribute('data-return-to-month', returnToMonth);
+    }
+  }
+}
+
 function renderPeriod(rec) {
   const year = selectedMonth.slice(0, 4);
   const annual = calendarPeriod === 'year';
@@ -2280,16 +2412,7 @@ function renderPeriod(rec) {
     $(id).disabled = !periodStep(step);
     $(id).setAttribute('aria-label', label);
   }
-  for (const item of document.querySelectorAll('button[data-period]')) {
-    const returnToMonth = item.dataset.period === 'month' && !annual && Boolean(calendarSelection);
-    item.setAttribute('aria-pressed', String(item.dataset.period === calendarPeriod && !returnToMonth));
-    if (item.dataset.period === 'month') {
-      const label = returnToMonth ? t('月 · 返回整月账单') : t('月 · 整月账单');
-      item.setAttribute('aria-label', label);
-      item.title = label;
-      item.toggleAttribute('data-return-to-month', returnToMonth);
-    }
-  }
+  renderPeriodButtons(annual);
   for (const item of document.querySelectorAll('button[data-display]')) {
     item.setAttribute('aria-pressed', String(item.dataset.display === ledgerDisplay));
   }
@@ -2411,7 +2534,7 @@ function render() {
   if (activeView === 'ledger' || activeView === 'summary') renderTable();
   renderLedgerIncome();
   renderLedgerWheel();
-  renderBudget(rec);
+  if (activeView === 'summary' || activeView === 'settings') renderBudget(rec);
 }
 
 function renderLedgerIncome() {
@@ -3364,7 +3487,7 @@ async function downloadImage() {
 expenseForm.addEventListener('submit', event => {
   event.preventDefault();
   try {
-    const next = clone(book);
+    const next = Ledger.entryDraft(book);
     const now = Ledger.timestamp();
     const sourceMonth = selectedMonth;
     Ledger.advanceTo(next, now.slice(0, 7));
@@ -3382,6 +3505,7 @@ expenseForm.addEventListener('submit', event => {
       const account = next.accounts.find(item => item.id === $('entry-account').value);
       if (!account) throw new Error(t('请选择收入到账的账户。'));
       const amount = parseAccountAmount($('amount').value, account.currency);
+      next.cashEntries = next.cashEntries.slice();
       next.cashEntries.push({id:recordId(), kind:'income', accountId:account.id, time,
         amount, category:incomeCategory, sub:incomeSubcategory, note:$('note').value.trim()});
       persist(next);
@@ -3407,7 +3531,11 @@ expenseForm.addEventListener('submit', event => {
     if (foreignPayment || purchase.method !== 'self' || purchase.reference != null || purchase.discount) item.purchase = purchase;
     if (pickedTags.size) item.tagIds = [...pickedTags];
     const editedIndex = existing && !moving ? editing : rec.expenses.length;
-    if (existing && moving) source.expenses.splice(editing, 1);
+    rec.expenses = rec.expenses.slice();
+    if (existing && moving) {
+      source.expenses = source.expenses.slice();
+      source.expenses.splice(editing, 1);
+    }
     rec.expenses[editedIndex] = item;
     if (amount !== replaced || existing && moving) {
       if (existing && moving && sourceMonth < destination) Ledger.refreshFrom(next, sourceMonth);
@@ -3452,8 +3580,36 @@ $('month-select').addEventListener('change', event => {
   event.target.value = selectedMonth;
   leaveEdit(() => viewMonth(next));
 });
-$('calendar-prev').addEventListener('click', () => jumpCalendar(periodStep(-1)));
-$('calendar-next').addEventListener('click', () => jumpCalendar(periodStep(1)));
+function stepPeriod(direction) {
+  const next = periodStep(direction);
+  if (!next) return;
+  jumpCalendar(next);
+  animateChange($('calendar-view'), [
+    {opacity:.72, transform:'translateX(' + direction * 12 + 'px)'},
+    {opacity:1, transform:'none'},
+  ], 180, 'ledger-step');
+}
+$('calendar-prev').addEventListener('click', () => stepPeriod(-1));
+$('calendar-next').addEventListener('click', () => stepPeriod(1));
+
+// Leave vertical scrolling and multi-touch gestures to the WebView.
+const monthGrid = $('calendar-days');
+let swipeStart;
+monthGrid.addEventListener('touchstart', event => {
+  swipeStart = event.touches.length === 1 ? event.touches[0] : null;
+}, {passive:true});
+monthGrid.addEventListener('touchcancel', () => { swipeStart = null; });
+monthGrid.addEventListener('touchend', event => {
+  const start = swipeStart;
+  swipeStart = null;
+  const end = event.changedTouches[0];
+  if (!start || !end || start.identifier !== end.identifier || event.touches.length) return;
+  const dx = end.clientX - start.clientX;
+  const dy = end.clientY - start.clientY;
+  if (Math.abs(dx) < Math.max(54, Math.abs(dy) * 2)) return;
+  if (event.cancelable) event.preventDefault();
+  stepPeriod(dx < 0 ? 1 : -1);
+}, {passive:false});
 const jumpPicker = $('calendar-jump');
 function renderJumpMonths() {
   $('jump-year-label').textContent = localYear(jumpYear);
@@ -4009,7 +4165,7 @@ $('add-budget').addEventListener('click', () => {
   task(t('增加预算'), '', t('增加预算'), () => {
     if (!isCurrent()) throw new Error(t('账期已变更，请重新打开。'));
     const amount = parseAmount(input.value.trim());
-    const next = clone(book);
+    const next = Ledger.entryDraft(book);
     const rec = next.months[selectedMonth] ??= Ledger.record();
     if (rec.extra + amount > Ledger.MAX) throw new Error(t('追加预算超出可记录范围。'));
     rec.extra += amount;
@@ -4084,7 +4240,7 @@ function switchLanguage(value) {
   if (value === LedgerI18n.preference()) return;
   LedgerI18n.setPreference(value);
   renderLanguage();
-  expenseScopeCache = wheelScope = null;
+  expenseOrder = expenseScopeCache = wheelScope = null;
   custody();
   updatePurchase();
   if (jumpPicker.open && jumpYear) renderJumpMonths();
